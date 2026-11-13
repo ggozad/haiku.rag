@@ -36,6 +36,7 @@
 ### Changed
 
 - `document_items` carries no `position` or `self_ref` index. Needs `haiku-rag migrate`, which drops them.
+- A full `rebuild` re-chunks and re-embeds an audio or video document from its stored transcript and does not convert its file.
 
 ## [0.115.0] - 2026-12-06
 
