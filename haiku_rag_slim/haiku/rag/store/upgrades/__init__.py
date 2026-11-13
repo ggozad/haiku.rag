@@ -102,6 +102,9 @@ from haiku.rag.store.upgrades.v0_114_0 import (
 from haiku.rag.store.upgrades.v0_116_0 import (
     upgrade_drop_item_value_indexes as upgrade_0_116_0_drop_item_value_indexes,
 )
+from haiku.rag.store.upgrades.v0_118_0 import (
+    upgrade_item_times as upgrade_0_118_0_item_times,
+)
 
 upgrades.append(upgrade_0_75_0_index_hot_lookup_keys)
 upgrades.append(upgrade_0_89_0_record_embedder_only)
@@ -109,3 +112,4 @@ upgrades.append(upgrade_0_91_0_fts_format_v2)
 upgrades.append(upgrade_0_113_0_original_columns)
 upgrades.append(upgrade_0_114_0_blob_originals)
 upgrades.append(upgrade_0_116_0_drop_item_value_indexes)
+upgrades.append(upgrade_0_118_0_item_times)
