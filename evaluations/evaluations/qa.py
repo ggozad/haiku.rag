@@ -362,6 +362,7 @@ async def run_qa_benchmark(
     results_dir: Path | None = None,
     resume: Path | None = None,
     rejudge: Path | None = None,
+    concurrency: int = 1,
 ) -> ReportCaseFailure[str, str, dict[str, str]] | None:
     """`rejudge` judges the answers stored in a result file again, running no
     capability, for the cases whose row has an answer."""
@@ -378,6 +379,7 @@ async def run_qa_benchmark(
         document_filter,
     )
     cases, judge_config = run.cases, run.judge_config
+    run.experiment_metadata["qa_concurrency"] = concurrency
     kept = [] if resume is None else resume_rows(resume, run.experiment_metadata)
     if resume is not None:
         cases = _cases_to_rerun(cases, kept, spec.pair_key)
@@ -517,7 +519,7 @@ async def run_qa_benchmark(
         report = await evaluation_dataset.evaluate(
             answer_question if rejudge is None else stored_answer,
             name=run.eval_name,
-            max_concurrency=1
+            max_concurrency=concurrency
             if rejudge is None
             else config.evaluations.judge_max_concurrency or 1,
             progress=True,
