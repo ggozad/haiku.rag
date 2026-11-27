@@ -105,6 +105,7 @@ from haiku.rag.store.upgrades.v0_116_0 import (
 from haiku.rag.store.upgrades.v0_118_0 import (
     upgrade_chunk_media as upgrade_0_118_0_chunk_media,
     upgrade_item_times as upgrade_0_118_0_item_times,
+    upgrade_original_subtitles as upgrade_0_118_0_original_subtitles,
 )
 
 upgrades.append(upgrade_0_75_0_index_hot_lookup_keys)
@@ -115,3 +116,4 @@ upgrades.append(upgrade_0_114_0_blob_originals)
 upgrades.append(upgrade_0_116_0_drop_item_value_indexes)
 upgrades.append(upgrade_0_118_0_item_times)
 upgrades.append(upgrade_0_118_0_chunk_media)
+upgrades.append(upgrade_0_118_0_original_subtitles)
