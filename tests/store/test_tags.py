@@ -254,8 +254,7 @@ def _unreferenced_files(table_path: Path) -> set[str]:
             for index in at.describe_indices()
             for segment in index.segments
         )
-    data_dir = table_path / "data"
-    on_disk = set(os.listdir(data_dir)) if data_dir.exists() else set()
+    on_disk = set(os.listdir(table_path / "data"))
     index_dir = table_path / "_indices"
     on_disk |= set(os.listdir(index_dir)) if index_dir.exists() else set()
     return on_disk - data - indices
