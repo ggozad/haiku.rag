@@ -9,6 +9,7 @@ import {
 	DialogTitle,
 } from "@/components/ui/dialog";
 import type { Citation } from "@/lib/chat";
+import { citationSpan } from "@/lib/grounding";
 import { withBasePath } from "@/lib/paths";
 
 export function visualizeUrl(citation: Citation): string {
@@ -43,10 +44,15 @@ export default function VisualGroundingDialog({
 						{citation?.document_title || citation?.document_uri}
 					</DialogTitle>
 					<DialogDescription>
-						The cited passage highlighted on its pages.
+						The cited passage in its original.
 					</DialogDescription>
 				</DialogHeader>
-				{citation && <GroundingPages url={visualizeUrl(citation)} />}
+				{citation && (
+					<GroundingPages
+						url={visualizeUrl(citation)}
+						span={citationSpan(citation.time_range, citation.doc_item_refs)}
+					/>
+				)}
 			</DialogContent>
 		</Dialog>
 	);
