@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import PageViewer from "@/components/PageViewer";
+import RecordingPlayer from "@/components/RecordingPlayer";
 import { Button } from "@/components/ui/button";
 import {
 	type Grounding,
@@ -63,6 +64,18 @@ export default function PagesTab({
 			<p className="text-sm text-muted-foreground">
 				This document has no stored original to show its pages from.
 			</p>
+		);
+	const { recording } = original;
+	if (recording)
+		return (
+			<RecordingPlayer
+				key={original.sha256}
+				source={source}
+				documentId={documentId}
+				original={{ ...original, recording }}
+				span={null}
+				onStale={onStale}
+			/>
 		);
 	// Boxes read from another version of the original would land anywhere.
 	const boxes =
