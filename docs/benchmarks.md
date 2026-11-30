@@ -166,6 +166,13 @@ Gold sets span 2 to 23 articles, more than a result window holds or an answer ci
 
 *Paired on the 791 cases judged in both, neither metric separates the models (accuracy McNemar exact p = 0.80, `cited_map` sign test p = 0.16). Not comparable with FRAMES results before v0.87.0, which used a different corpus build, embedder, reranker and capability.*
 
+| Capability model | Cases | QA accuracy | Mean `cited_map` |
+|------------------|------:|-------------|------------------|
+| `vllm:Inkling-2-Mini` | 822 | 0.9088 | 0.8001 |
+| `vllm:Qwen3.8-27B-NVFP4` | 822 | 0.9026 | 0.7436 |
+
+*v0.114.0, the same embedder, reranker and judge as above. The two rows differ only in `qa.model`. Inkling-2-Mini: `max_tokens` 32768, no temperature or reasoning setting, no unjudged cases, median 29 s per case. Qwen3.8: `max_tokens` 16384, temperature 0.6, `reasoning_effort: low`, self-judged. Its accuracy is over 801 judged cases. The other 21 spent `max_tokens` before any answer. Counting them as failures gives 0.8796. Median 38 s. Paired, accuracy does not separate the models (McNemar exact p = 0.08) and `cited_map` does (205 cases up, 73 down, sign test p < 0.0001).*
+
 ## MTRAG (ClapNQ)
 
 [MTRAG](https://github.com/IBM/mt-rag-benchmark) is IBM's multi-turn RAG benchmark: human-written conversations with per-turn answerability labels and binary relevance judgments. The ClapNQ (Wikipedia) domain has 183,408 passages, 29 conversations, 224 turns and 208 retrieval queries.
@@ -208,6 +215,15 @@ The two live arms replay the same 224 turns and differ only in compaction:
 | Refusal precision / recall (16 unanswerable turns) | 0.33 / 0.44 | 0.23 / 0.31 |
 
 Compaction cut input tokens per request by 44.9%. Of the 18 turns where the arms disagree, 14 pass only compacted (McNemar exact p = 0.031, paired difference +4.5 points, 95% CI +0.8 to +8.1). The gold-prefix arm's refusal precision and recall are 0.24 and 0.44.
+
+On v0.114.0, gold-prefix only:
+
+| Capability model | Turns | QA accuracy | Mean `cited_map` |
+|------------------|------:|-------------|------------------|
+| `vllm:Inkling-2-Mini` | 224 | 0.817 | 0.448 |
+| `vllm:Qwen3.8-27B-NVFP4` | 224 | 0.799 | 0.461 |
+
+*`qwen3-embedding-4b` (vLLM, 2560) with `nvidia/llama-nemotron-rerank-vl-1b-v2`, judged by `Qwen3.8-27B` at `reasoning_effort: low`. The two rows differ only in `qa.model`, set as in the FRAMES v0.114.0 rows. No aborts. Median 6 s and 28 s per turn. Paired, neither accuracy (McNemar exact p = 0.58) nor `cited_map` (sign test p = 0.44) separates the models. Not comparable with the v0.74.0 rows, which used another reranker, judge and capability model.*
 
 ## Methodology
 
