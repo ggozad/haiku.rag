@@ -58,7 +58,11 @@ let scrolled: string[];
 function serve(
 	documentId: string,
 	metadata: Record<string, unknown> = {},
-	original: { sha256: string; pdf: boolean } | null = {
+	original: {
+		sha256: string;
+		pdf: boolean;
+		recording?: { type: string; video: boolean };
+	} | null = {
 		sha256: "m",
 		pdf: true,
 	},
@@ -153,6 +157,7 @@ beforeEach(() => {
 afterEach(() => {
 	cleanup();
 	vi.unstubAllGlobals();
+	vi.restoreAllMocks();
 });
 
 const reads = (suffix: string) =>
@@ -258,6 +263,34 @@ describe("DocumentView", () => {
 		await screen.findByText(
 			"This document has no stored original to show its pages from.",
 		);
+	});
+
+	it("plays a recording as its original", async () => {
+		vi.spyOn(HTMLMediaElement.prototype, "canPlayType").mockReturnValue(
+			"maybe",
+		);
+		vi.stubGlobal(
+			"fetch",
+			serve(
+				"d1",
+				{},
+				{
+					sha256: "s",
+					pdf: false,
+					recording: { type: "audio/mpeg", video: false },
+				},
+			),
+		);
+		const user = userEvent.setup();
+		render(<Stateful source="alpha" documentId="d1" onOpenChunk={() => {}} />);
+		await user.click(screen.getByRole("tab", { name: "Original document" }));
+
+		const player = await screen.findByLabelText("Recording");
+		expect(player.tagName).toBe("AUDIO");
+		expect(player.getAttribute("src")).toBe(
+			"/api/backend/api/inspect/alpha/documents/d1/original?sha256=s",
+		);
+		expect(openPdf).not.toHaveBeenCalled();
 	});
 
 	it("lists the pictures, saying when one has no caption", async () => {
