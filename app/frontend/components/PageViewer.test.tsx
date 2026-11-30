@@ -1,5 +1,11 @@
 /** @vitest-environment jsdom */
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import {
+	cleanup,
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PdfLoading } from "@/lib/pdf";
 import PageViewer, { GroundingPages } from "./PageViewer";
@@ -56,6 +62,7 @@ beforeEach(() => {
 afterEach(() => {
 	cleanup();
 	vi.unstubAllGlobals();
+	vi.restoreAllMocks();
 });
 
 describe("PageViewer", () => {
@@ -296,6 +303,91 @@ describe("GroundingPages", () => {
 		render(<GroundingPages url="/api/backend/api/visualize/c1?source=beta" />);
 		await screen.findByText(/chunk not found/);
 		expect(screen.queryByRole("img", { name: "Page 1" })).toBeNull();
+	});
+
+	const recorded = (span: { start: number; end: number | null } | null) => ({
+		source: "beta",
+		document_id: "d1",
+		original: {
+			sha256: "s",
+			pdf: false,
+			recording: { type: "video/mp4", video: true },
+		},
+		pages: [],
+		span,
+		message: null,
+	});
+
+	it("plays a recording's chunks over their span", async () => {
+		vi.spyOn(HTMLMediaElement.prototype, "canPlayType").mockReturnValue(
+			"maybe",
+		);
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(async () => Response.json(recorded({ start: 4, end: 9 }))),
+		);
+		render(<GroundingPages url="/api/backend/api/visualize/c1?source=beta" />);
+
+		const player = await screen.findByLabelText("Recording");
+		expect(player.getAttribute("src")).toBe(
+			"/api/backend/api/inspect/beta/documents/d1/original?sha256=s#t=4,9",
+		);
+		expect(openPdf).not.toHaveBeenCalled();
+	});
+
+	it("plays the refreshed recording after overlapping errors on the old one", async () => {
+		vi.spyOn(HTMLMediaElement.prototype, "canPlayType").mockReturnValue(
+			"maybe",
+		);
+		const answers = [
+			recorded({ start: 4, end: 9 }),
+			{
+				...recorded({ start: 4, end: 9 }),
+				original: { ...recorded(null).original, sha256: "new" },
+			},
+		];
+		const probes: ((value: Response) => void)[] = [];
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(async (url: string) => {
+				if (url.includes("/visualize/")) return Response.json(answers.shift());
+				return new Promise<Response>((resolve) => {
+					probes.push(resolve);
+				});
+			}),
+		);
+		render(<GroundingPages url="/api/backend/api/visualize/c1?source=beta" />);
+
+		const old = await screen.findByLabelText("Recording");
+		fireEvent.error(old);
+		fireEvent.error(old);
+		for (const probe of probes) probe(new Response(null, { status: 409 }));
+
+		await waitFor(() =>
+			expect(screen.getByLabelText("Recording").getAttribute("src")).toBe(
+				"/api/backend/api/inspect/beta/documents/d1/original?sha256=new#t=4,9",
+			),
+		);
+		expect(screen.queryByText(/cannot play/)).toBeNull();
+	});
+
+	it("plays the span it is given in place of the answer's", async () => {
+		vi.spyOn(HTMLMediaElement.prototype, "canPlayType").mockReturnValue(
+			"maybe",
+		);
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(async () => Response.json(recorded({ start: 4, end: 9 }))),
+		);
+		render(
+			<GroundingPages
+				url="/api/backend/api/visualize/c1?source=beta"
+				span={{ start: 0, end: 30 }}
+			/>,
+		);
+
+		const player = await screen.findByLabelText("Recording");
+		expect(player.getAttribute("src")).toMatch(/#t=0,30$/);
 	});
 
 	it("says when nothing can be drawn", async () => {
