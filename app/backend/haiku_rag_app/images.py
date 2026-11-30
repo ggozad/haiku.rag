@@ -1,6 +1,7 @@
 import asyncio
 import base64
 import json
+import mimetypes
 from io import BytesIO
 from typing import Any
 
@@ -11,7 +12,8 @@ from starlette.responses import JSONResponse, Response
 from starlette.routing import Route
 
 from haiku.rag.client import HaikuRAG
-from haiku.rag.store.models.chunk import Chunk
+from haiku.rag.store.models.chunk import Chunk, chunk_media
+from haiku.rag.store.repositories.document import StoredRecording
 
 MAX_IMAGE_EDGE = 2048
 MAX_IMAGE_BYTES = 16 * 1024**2
@@ -98,12 +100,59 @@ async def visualize(request: Request) -> JSONResponse:
     return await grounding_response(owner, chunks, refs)
 
 
+def recording_original(recording: StoredRecording) -> dict:
+    """The original of a recording, as the page describes it."""
+    return {
+        "sha256": recording.original.sha256,
+        "pdf": False,
+        "recording": {"type": media_type(recording), "video": recording.video},
+    }
+
+
+def media_type(recording: StoredRecording) -> str:
+    return mimetypes.guess_type(f"recording{recording.suffix}")[0] or (
+        "application/octet-stream"
+    )
+
+
+def _span(chunks: list[Chunk]) -> dict | None:
+    """From the earliest start to the latest end, without an end when every
+    chunk is a frame, or None when no chunk is timed."""
+    timed = [
+        (media, start, end)
+        for media, start, end in (chunk_media(c.metadata) for c in chunks)
+        if start is not None and end is not None
+    ]
+    if not timed:
+        return None
+    frames_only = all(media == "frame" for media, _, _ in timed)
+    return {
+        "start": min(start for _, start, _ in timed),
+        "end": None if frames_only else max(end for _, _, end in timed),
+    }
+
+
 async def grounding_response(
     owner: HaikuRAG, chunks: list[Chunk], refs: list[str] | None
 ) -> JSONResponse:
-    """The chunks' boxes by page with their original, or why there are none."""
+    """The chunks' boxes by page with their original, or why there are none.
+    A recording's chunks give its span instead of boxes."""
     from haiku.rag.utils.images import original_layout
 
+    if chunks and (document_id := chunks[0].document_id):
+        recording = await owner.document_repository.open_recording(document_id)
+        if recording is not None:
+            own = [c for c in chunks if c.document_id == document_id]
+            return JSONResponse(
+                {
+                    "source": owner.source,
+                    "document_id": document_id,
+                    "original": recording_original(recording),
+                    "pages": [],
+                    "span": _span(own),
+                    "message": None,
+                }
+            )
     grounding = await owner.chunk_grounding(chunks, refs) if chunks else None
     if grounding is not None:
         layout = await asyncio.to_thread(original_layout, grounding.original)
