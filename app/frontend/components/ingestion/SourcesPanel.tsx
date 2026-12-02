@@ -61,7 +61,8 @@ export default function SourcesPanel({
 						const healthy =
 							!source.circuit_breaker_open &&
 							!source.last_skip_reason &&
-							!source.last_error;
+							!source.last_error &&
+							!source.watch_error;
 						return (
 							<TableRow key={source.source_id}>
 								<TableCell className="font-medium">
@@ -110,6 +111,23 @@ export default function SourcesPanel({
 											</Badge>
 											<span className="text-xs text-destructive">
 												{source.last_error}
+											</span>
+										</>
+									)}
+									{source.watch_error && (
+										<>
+											<Badge
+												variant="destructive"
+												title={
+													source.watch_error_at
+														? formatRelativeTime(source.watch_error_at, true)
+														: undefined
+												}
+											>
+												watch failed
+											</Badge>
+											<span className="text-xs text-destructive">
+												{source.watch_error}
 											</span>
 										</>
 									)}

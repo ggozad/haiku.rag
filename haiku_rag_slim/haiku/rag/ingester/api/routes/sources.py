@@ -41,6 +41,8 @@ async def list_sources(
                 last_skip_reason=poller.last_skip_reason,
                 last_error=poller.last_error,
                 last_error_at=poller.last_error_at,
+                watch_error=getattr(poller, "watch_error", None),
+                watch_error_at=getattr(poller, "watch_error_at", None),
                 unsupported_files=poller.unsupported_files,
                 **files[poller.source_id].model_dump(),
             )

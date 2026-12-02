@@ -13,6 +13,8 @@ const source = (source_id: string, files: Partial<Source> = {}): Source => ({
 	last_skip_reason: null,
 	last_error: null,
 	last_error_at: null,
+	watch_error: null,
+	watch_error_at: null,
 	unsupported_files: {},
 	known: 0,
 	ingested: 0,
@@ -66,5 +68,29 @@ describe("SourcesPanel", () => {
 			/5 ingested.*1 pending.*1 failed.*1 waiting/,
 		);
 		expect(row("empty").querySelector('[role="img"]')).toBeNull();
+	});
+
+	it("shows a source the watcher is not watching", () => {
+		render(
+			<SourcesPanel
+				sources={[
+					source("unwatched", {
+						watch_error: "watch root missing: /data/rooms/room_007",
+						watch_error_at: new Date().toISOString(),
+					}),
+					source("watched"),
+				]}
+				stats={undefined}
+				busy={null}
+				onScan={() => {}}
+				onRetry={() => {}}
+			/>,
+		);
+		expect(row("unwatched").textContent).toContain("watch failed");
+		expect(row("unwatched").textContent).toContain(
+			"watch root missing: /data/rooms/room_007",
+		);
+		expect(row("unwatched").textContent).not.toMatch(/\bok\b/);
+		expect(row("watched").textContent).not.toContain("watch failed");
 	});
 });

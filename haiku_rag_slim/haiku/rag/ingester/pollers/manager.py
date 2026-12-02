@@ -11,6 +11,7 @@ from haiku.rag.ingester.pollers.base import BasePoller
 from haiku.rag.ingester.pollers.factory import build_source
 from haiku.rag.ingester.pollers.fs import FSPoller
 from haiku.rag.ingester.pollers.periodic import PeriodicPoller
+from haiku.rag.ingester.pollers.watch import Watcher
 
 if TYPE_CHECKING:
     from haiku.rag.ingester.queue.repository import JobRepo, SyncStateRepo
@@ -43,6 +44,7 @@ class PollerManager:
         self._pollers: list[BasePoller] = [self.build(cfg) for cfg in configs]
         self._tasks: dict[str, asyncio.Task] = {}
         self._started = False
+        self._watcher = Watcher()
 
     def build(self, cfg: SourceConfig) -> BasePoller:
         """A poller over a new adapter for `cfg`, neither managed nor started."""
@@ -75,6 +77,7 @@ class PollerManager:
         self._started = True
         for poller in self._pollers:
             self._run(poller)
+        self._watcher.start()
 
     def _run(self, poller: BasePoller) -> None:
         # Reset the stop signal synchronously *before* scheduling the
@@ -82,6 +85,8 @@ class PollerManager:
         # on the previous cycle) clearing inside run() would race with
         # any concurrent stop() and could deadlock.
         poller._stop.clear()
+        if isinstance(poller, FSPoller):
+            self._watcher.register(poller)
         self._tasks[poller.source_id] = asyncio.create_task(poller.run())
 
     def add(self, pollers: Sequence[BasePoller]) -> None:
@@ -102,6 +107,8 @@ class PollerManager:
             task = self._tasks.pop(poller.source_id, None)
             if task is not None:
                 await asyncio.gather(task, return_exceptions=True)
+            if isinstance(poller, FSPoller):
+                self._watcher.unregister(poller)
             self._pollers.remove(poller)
 
     async def sweep_all(self) -> list[str]:
@@ -143,6 +150,10 @@ class PollerManager:
         if self._tasks:
             await asyncio.gather(*self._tasks.values(), return_exceptions=True)
         self._tasks.clear()
+        for poller in self._pollers:
+            if isinstance(poller, FSPoller):
+                self._watcher.unregister(poller)
+        await self._watcher.stop()
         self._started = False
 
     async def close_sources(self) -> None:
@@ -160,6 +171,11 @@ class PollerManager:
     def sources(self) -> list["Source"]:
         """Configured Source adapters, one per poller, in config order."""
         return [p.source for p in self._pollers]
+
+    @property
+    def watching(self) -> bool:
+        """Whether the filesystem watcher's task is running."""
+        return self._watcher.running
 
     @property
     def live_pollers(self) -> int:

@@ -1,9 +1,10 @@
 import asyncio
 import logging
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from watchfiles import Change, awatch
+from watchfiles import Change
 
 from haiku.rag.ingester.pollers.base import BasePoller, _enqueue_extra, max_attempts
 from haiku.rag.ingester.queue.models import JobOp
@@ -17,14 +18,15 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-_WATCH_RETRY_INITIAL_S = 1.0
-_WATCH_RETRY_MAX_S = 300.0
+# Watch events a poller holds before it drops them for a sweep.
+QUEUE_LIMIT = 10_000
+_RESWEEP = object()
 
 
 class FSPoller(BasePoller):
-    """Filesystem poller: initial discover() sweep plus a watchfiles-driven
-    push loop. Periodic sweeps still run so files modified while the watcher
-    was offline get picked up too."""
+    """Filesystem poller: initial discover() sweep, then the watch events the
+    manager's `Watcher` delivers. Periodic sweeps still run so files modified
+    while the watcher was offline get picked up too."""
 
     def __init__(
         self,
@@ -51,17 +53,54 @@ class FSPoller(BasePoller):
             include_patterns=config.include_patterns or None,
             supported_extensions=source.supported_extensions,
         )
+        self._events: asyncio.Queue = asyncio.Queue(maxsize=QUEUE_LIMIT)
+        self._watch_error: str | None = None
+        self._watch_error_at: datetime | None = None
+
+    @property
+    def root(self) -> Path:
+        return self._fs_source.root
+
+    @property
+    def watch_error(self) -> str | None:
+        """Why the watcher is not watching this source's root, None once it
+        is. A sweep never clears it."""
+        return self._watch_error
+
+    @property
+    def watch_error_at(self) -> datetime | None:
+        return self._watch_error_at
+
+    def _record_watch_error(self, exc: Exception) -> None:
+        self._watch_error = str(exc) or type(exc).__name__
+        self._watch_error_at = datetime.now(UTC)
+
+    def _clear_watch_error(self) -> None:
+        self._watch_error = None
+        self._watch_error_at = None
+
+    def deliver(self, change: Change, path: str) -> None:
+        """Queue a watch event that passes this source's filter. A full queue is
+        discarded for one sweep."""
+        if not self._filter(change, path):
+            return
+        try:
+            self._events.put_nowait((change, path))
+        except asyncio.QueueFull:
+            while not self._events.empty():
+                self._events.get_nowait()
+            self._events.put_nowait(_RESWEEP)
 
     async def run(self) -> None:
         await self._sweep_once()
-        watch_task = asyncio.create_task(self._watch_loop())
+        consume_task = asyncio.create_task(self._consume())
         sweep_task = asyncio.create_task(self._sweep_loop())
         try:
             await self._stop.wait()
         finally:
-            watch_task.cancel()
+            consume_task.cancel()
             sweep_task.cancel()
-            await asyncio.gather(watch_task, sweep_task, return_exceptions=True)
+            await asyncio.gather(consume_task, sweep_task, return_exceptions=True)
 
     async def _sweep_loop(self) -> None:  # pragma: no cover - event-loop glue
         """Periodic full sweep. Catches files modified while the watcher
@@ -79,38 +118,18 @@ class FSPoller(BasePoller):
                 pass
             await self._sweep_once()
 
-    async def _watch_loop(self) -> None:
-        """Push-event loop on top of watchfiles. Each change is translated
-        into one queue job — no need to re-stat or re-snapshot.
-
-        A failed watcher, such as one over a root that does not exist yet,
-        restarts after a doubling delay until the poller stops. Its failures
-        leave the breaker alone: the breaker gates the sweeps.
-        """
-        delay = _WATCH_RETRY_INITIAL_S
-        while not self._stop.is_set():
+    async def _consume(self) -> None:
+        while True:
+            event = await self._events.get()
+            if event is _RESWEEP:
+                await self._sweep_once()
+                continue
+            change, path = event
             try:
-                async for changes in awatch(
-                    self._fs_source.root,
-                    watch_filter=self._filter,
-                    stop_event=self._stop,
-                ):
-                    delay = _WATCH_RETRY_INITIAL_S
-                    for change, path in changes:
-                        await self._handle_watch_change(change, Path(path))
-                return
-            except asyncio.CancelledError:
-                raise
+                await self._handle_watch_change(change, Path(path))
             except Exception as exc:
                 self._record_error(exc)
-                logger.exception(
-                    "watchfiles loop failed for %s: %s", self.source_id, exc
-                )
-            try:
-                await asyncio.wait_for(self._stop.wait(), timeout=delay)
-            except TimeoutError:
-                pass
-            delay = min(delay * 2, _WATCH_RETRY_MAX_S)
+                logger.exception("watch event failed for %s: %s", self.source_id, exc)
 
     async def _handle_watch_change(self, change: Change, path: Path) -> None:
         uri = path.as_uri()
@@ -126,6 +145,8 @@ class FSPoller(BasePoller):
             uri=uri,
         ):
             async with self._sweep_lock:
+                if self._stop.is_set():
+                    return
                 await self._enqueue_change(change, path, uri)
 
     async def _enqueue_change(self, change: Change, path: Path, uri: str) -> None:

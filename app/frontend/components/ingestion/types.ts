@@ -32,6 +32,8 @@ export interface Source {
 	last_skip_reason: string | null;
 	last_error: string | null;
 	last_error_at: string | null;
+	watch_error: string | null;
+	watch_error_at: string | null;
 	unsupported_files: Record<string, number>;
 	known: number;
 	ingested: number;
