@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- `haiku-ingester serve` watches every `fs` source with one watcher: one inotify instance and one thread, however many sources. A missing or unreadable `root` leaves the other sources watched, and an unreadable directory under a `root` is skipped.
+
 ## [0.114.0] - 2026-11-27
 
 ### Added
