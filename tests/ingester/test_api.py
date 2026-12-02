@@ -1,4 +1,5 @@
 import asyncio
+import logging
 from datetime import UTC, datetime
 
 import httpx
@@ -15,6 +16,7 @@ from haiku.rag.sources.base import (
     SourceEvent,
     SourceEventKind,
 )
+from tests.conftest import capture_logs
 from tests.ingester.conftest import finished_job, seed_file_states, status_of
 
 
@@ -407,12 +409,46 @@ async def test_sources_lists_configured(tmp_path, jobs, sync):
     assert payload[0]["type"] == "fs"
     assert payload[0]["last_error"] is None
     assert payload[0]["last_error_at"] is None
+    assert payload[0]["watch_error"] is None
+    assert payload[0]["watch_error_at"] is None
     assert payload[0]["circuit_breaker_open"] is False
     assert payload[0]["unsupported_files"] == {}
     assert {
         key: payload[0][key]
         for key in ("known", "ingested", "pending", "failed", "waiting")
     } == {"known": 0, "ingested": 0, "pending": 0, "failed": 0, "waiting": 0}
+
+
+async def test_sources_report_a_watch_error(tmp_path, jobs, sync):
+    state, manager = _build_pollers_state(tmp_path / "missing", jobs, sync)
+    pollers_logger = logging.getLogger("haiku.rag.ingester.pollers")
+    with capture_logs(pollers_logger, logging.WARNING) as records:
+        await manager.start()
+        try:
+            async with _client(state) as client:
+
+                async def reported():
+                    payload = (await client.get("/sources")).json()
+                    return payload[0]["watch_error"] is not None
+
+                await asyncio.wait_for(_until(reported), 10)
+                [payload] = (await client.get("/sources")).json()
+        finally:
+            await manager.stop()
+
+    assert {r.getMessage().split(":")[0] for r in records} == {
+        "discover() failed for local (consecutive=1)",
+        "Not watching local",
+    }
+    assert payload["watch_error"] == (
+        f"watch root missing: {(tmp_path / 'missing').resolve()}"
+    )
+    assert payload["watch_error_at"] is not None
+
+
+async def _until(predicate) -> None:
+    while not await predicate():
+        await asyncio.sleep(0.05)
 
 
 async def test_sources_count_the_files_of_each_source(tmp_path, jobs, sync):

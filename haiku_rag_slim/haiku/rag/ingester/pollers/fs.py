@@ -1,5 +1,6 @@
 import asyncio
 import logging
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -53,10 +54,30 @@ class FSPoller(BasePoller):
             supported_extensions=source.supported_extensions,
         )
         self._events: asyncio.Queue = asyncio.Queue(maxsize=QUEUE_LIMIT)
+        self._watch_error: str | None = None
+        self._watch_error_at: datetime | None = None
 
     @property
     def root(self) -> Path:
         return self._fs_source.root
+
+    @property
+    def watch_error(self) -> str | None:
+        """Why the watcher is not watching this source's root, None once it
+        is. A sweep never clears it."""
+        return self._watch_error
+
+    @property
+    def watch_error_at(self) -> datetime | None:
+        return self._watch_error_at
+
+    def _record_watch_error(self, exc: Exception) -> None:
+        self._watch_error = str(exc) or type(exc).__name__
+        self._watch_error_at = datetime.now(UTC)
+
+    def _clear_watch_error(self) -> None:
+        self._watch_error = None
+        self._watch_error_at = None
 
     def deliver(self, change: Change, path: str) -> None:
         """Queue a watch event that passes this source's filter. A full queue is

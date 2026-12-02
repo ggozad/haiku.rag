@@ -63,6 +63,10 @@ def _manager(jobs, sync, *configs: FSSourceConfig) -> PollerManager:
     )
 
 
+def _watch_errors(manager: PollerManager) -> list[str | None]:
+    return [p.watch_error for p in manager.pollers if isinstance(p, fs.FSPoller)]
+
+
 async def _wait_until(predicate, timeout: float = 10.0) -> None:
     async def poll():
         while not await predicate():
@@ -158,8 +162,34 @@ async def test_a_missing_root_leaves_the_others_watched(tmp_path, jobs, sync):
         await manager.start()
         try:
             await _enqueues(manager, jobs, "present", tmp_path / "present" / "note.md")
+            assert _watch_errors(manager) == [
+                None,
+                f"watch root missing: {later.resolve()}",
+            ]
             later.mkdir()
             await _enqueues(manager, jobs, "later", later / "note.md")
+            assert _watch_errors(manager) == [None, None]
+        finally:
+            await manager.stop()
+
+
+async def test_a_source_added_on_a_missing_root_reports_it(tmp_path, jobs, sync):
+    missing = tmp_path / "missing"
+    manager = _manager(jobs, sync, _config(missing, "first"))
+    with unavailable("first", "second"):
+        await manager.start()
+        try:
+
+            async def reported(count: int):
+                return sum(e is not None for e in _watch_errors(manager)) == count
+
+            await _wait_until(lambda: reported(1))
+            manager.add([manager.build(_config(missing, "second"))])
+            await _wait_until(lambda: reported(2))
+            assert (
+                _watch_errors(manager)
+                == [f"watch root missing: {missing.resolve()}"] * 2
+            )
         finally:
             await manager.stop()
 
@@ -411,10 +441,11 @@ async def test_a_failed_watcher_records_its_error_on_every_source(
 
         try:
             await _wait_until(failed_repeatedly)
-            assert [p.last_error for p in manager.pollers] == [
+            assert _watch_errors(manager) == [
                 "inotify limit reached",
                 "inotify limit reached",
             ]
+            assert [p.last_error for p in manager.pollers] == [None, None]
             assert not any(p.is_circuit_open for p in manager.pollers)
         finally:
             await manager.stop()
@@ -554,4 +585,94 @@ async def test_a_failed_root_check_is_recorded_and_retried(
 
     assert [r.getMessage() for r in records] == [
         "watchfiles failed over 0 roots: stat failed"
+    ]
+
+
+def _failing_first(calls: list[int], failures: int):
+    """awatch that fails `failures` times, then watches."""
+    awatch = watch.awatch
+
+    def watch_(*paths, **kwargs):
+        calls.append(1)
+        if len(calls) <= failures:
+            raise RuntimeError("inotify limit reached")
+        return awatch(*paths, **kwargs)
+
+    return watch_
+
+
+async def test_a_watch_error_outlives_a_sweep_and_clears_once_watching(
+    tmp_path, jobs, sync, monkeypatch
+):
+    calls: list[int] = []
+    monkeypatch.setattr(watch, "awatch", _failing_first(calls, 1))
+    monkeypatch.setattr(watch, "_RETRY_INITIAL_S", 3600.0)
+    monkeypatch.setattr(watch, "_RETRY_MAX_S", 3600.0)
+    manager = _manager(jobs, sync, _config(tmp_path, "local"))
+    poller = manager.pollers[0]
+    assert isinstance(poller, fs.FSPoller)
+    with capture_logs(_WATCH_LOGGER, logging.ERROR):
+        await manager.start()
+        try:
+
+            async def failed():
+                return poller.watch_error is not None
+
+            await _wait_until(failed)
+            assert await poller._sweep_once()
+            assert poller.watch_error == "inotify limit reached"
+            assert poller.watch_error_at is not None
+
+            monkeypatch.setattr(watch, "_RETRY_INITIAL_S", 0.05)
+            manager._watcher._restart.set()
+
+            async def cleared():
+                return poller.watch_error is None
+
+            await _wait_until(cleared)
+            assert poller.watch_error_at is None
+        finally:
+            await manager.stop()
+
+
+async def test_watcher_problems_are_logfire_events(tmp_path, jobs, sync, monkeypatch):
+    (tmp_path / "present").mkdir()
+    events: list[dict] = []
+
+    def capture(msg, /, **attrs):
+        events.append({"msg": msg, **attrs})
+
+    monkeypatch.setattr(watch.logfire, "warn", capture)
+    calls: list[int] = []
+    monkeypatch.setattr(watch, "awatch", _failing_first(calls, 1))
+    manager = _manager(
+        jobs,
+        sync,
+        _config(tmp_path / "present", "present"),
+        _config(tmp_path / "missing", "missing"),
+    )
+    pollers_logger = logging.getLogger("haiku.rag.ingester.pollers")
+    with capture_logs(pollers_logger, logging.WARNING) as records:
+        await manager.start()
+        try:
+            await _enqueues(manager, jobs, "present", tmp_path / "present" / "note.md")
+        finally:
+            await manager.stop()
+
+    assert {r.getMessage().split(":")[0] for r in records} == {
+        "discover() failed for missing (consecutive=1)",
+        "Not watching missing",
+        "watchfiles failed over 1 roots",
+    }
+    assert events == [
+        {
+            "msg": "ingester.watcher root unavailable",
+            "source_id": "missing",
+            "state": "missing",
+        },
+        {
+            "msg": "ingester.watcher failed",
+            "roots": 1,
+            "error": "inotify limit reached",
+        },
     ]

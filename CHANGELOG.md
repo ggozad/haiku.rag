@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- The ingester's `/sources` reports `watch_error` and `watch_error_at` for an `fs` source the watcher is not watching, and the dashboard and the web app show a "watch failed" badge. Logfire events `ingester.watcher failed` and `ingester.watcher root unavailable`.
+
 ### Fixed
 
 - `haiku-ingester serve` watches every `fs` source with one watcher: one inotify instance and one thread, however many sources. A missing or unreadable `root` leaves the other sources watched, and an unreadable directory under a `root` is skipped.

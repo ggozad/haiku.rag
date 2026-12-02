@@ -6,6 +6,8 @@ from typing import TYPE_CHECKING
 
 from watchfiles import Change, awatch
 
+from haiku.rag.telemetry import logfire
+
 if TYPE_CHECKING:
     from haiku.rag.ingester.pollers.fs import FSPoller
 
@@ -75,19 +77,27 @@ class Watcher:
     def _states(self) -> dict[Path, str]:
         return {poller.root: _state(poller.root) for poller in self._watched}
 
-    def _report(self, states: dict[Path, str], reported: dict[Path, str]) -> None:
+    def _report(
+        self, states: dict[Path, str], reported: dict["FSPoller", str]
+    ) -> dict["FSPoller", str]:
         """Records an error on each poller whose root just became unavailable."""
         for poller in self._watched:
             state = states[poller.root]
-            if state != "ok" and reported.get(poller.root) != state:
+            if state != "ok" and reported.get(poller) != state:
                 error = FileNotFoundError if state == "missing" else PermissionError
-                poller._record_error(error(f"watch root {state}: {poller.root}"))
+                poller._record_watch_error(error(f"watch root {state}: {poller.root}"))
+                logfire.warn(
+                    "ingester.watcher root unavailable",
+                    source_id=poller.source_id,
+                    state=state,
+                )
                 logger.warning(
                     "Not watching %s: root %s (%s)",
                     poller.source_id,
                     state,
                     poller.root,
                 )
+        return {poller: states[poller.root] for poller in self._watched}
 
     async def _wait(self, seconds: float) -> None:
         try:
@@ -98,15 +108,14 @@ class Watcher:
     async def _run(self) -> None:
         delay = _RETRY_INITIAL_S
         failed: dict[Path, str] | None = None
-        reported: dict[Path, str] = {}
+        reported: dict[FSPoller, str] = {}
         while not self._stop.is_set():
             self._restart.clear()
             states: dict[Path, str] = {}
             roots: list[Path] = []
             try:
                 states = self._states()
-                self._report(states, reported)
-                reported = states
+                reported = self._report(states, reported)
                 roots = _outermost(
                     [root for root, state in states.items() if state == "ok"]
                 )
@@ -119,8 +128,11 @@ class Watcher:
                 failed = None
             except Exception as exc:
                 logger.exception("watchfiles failed over %d roots: %s", len(roots), exc)
+                logfire.warn(
+                    "ingester.watcher failed", roots=len(roots), error=str(exc)
+                )
                 for poller in self._watched:
-                    poller._record_error(exc)
+                    poller._record_watch_error(exc)
                 # A failure over a new set of roots retries soon: the set may
                 # have changed since it was read.
                 delay = delay if states == failed else _RETRY_INITIAL_S
@@ -137,6 +149,9 @@ class Watcher:
             yield_on_timeout=True,
             ignore_permission_denied=True,
         ):
+            for poller in self._watched:
+                if states.get(poller.root) == "ok":
+                    poller._clear_watch_error()
             for change, path in changes:
                 self._route(change, path)
             if self._states() != states:
