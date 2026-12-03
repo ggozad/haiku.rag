@@ -770,6 +770,7 @@ class HaikuRAGApp:
                 RebuildMode.RECHUNK: "rechunk",
                 RebuildMode.EMBED_ONLY: "embed only",
                 RebuildMode.TITLE_ONLY: "title only",
+                RebuildMode.RETITLE: "retitle",
                 RebuildMode.DESCRIPTIONS: "picture descriptions",
             }[mode]
 

@@ -557,6 +557,11 @@ def rebuild(
         "--title-only",
         help="Only generate titles for documents without one",
     ),
+    retitle: bool = typer.Option(
+        False,
+        "--retitle",
+        help="Regenerate every document's title, replacing titles set by hand",
+    ),
     descriptions: bool = typer.Option(
         False,
         "--descriptions",
@@ -600,6 +605,7 @@ def rebuild(
             embed_only,
             rechunk,
             title_only,
+            retitle,
             descriptions,
             set_embedder,
             reindex,
@@ -608,8 +614,9 @@ def rebuild(
     )
     if exclusive > 1:
         typer.echo(
-            "Error: --embed-only, --rechunk, --title-only, --descriptions, "
-            "--set-embedder, --reindex and --originals are mutually exclusive"
+            "Error: --embed-only, --rechunk, --title-only, --retitle, "
+            "--descriptions, --set-embedder, --reindex and --originals are "
+            "mutually exclusive"
         )
         raise typer.Exit(1)
 
@@ -619,6 +626,8 @@ def rebuild(
         mode = RebuildMode.RECHUNK
     elif title_only:
         mode = RebuildMode.TITLE_ONLY
+    elif retitle:
+        mode = RebuildMode.RETITLE
     elif descriptions:
         mode = RebuildMode.DESCRIPTIONS
     elif set_embedder:

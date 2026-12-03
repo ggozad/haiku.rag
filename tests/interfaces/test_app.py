@@ -423,6 +423,7 @@ async def test_rebuild_reports_an_empty_database(app, client):
         (RebuildMode.RECHUNK, "rechunk"),
         (RebuildMode.EMBED_ONLY, "embed only"),
         (RebuildMode.TITLE_ONLY, "title only"),
+        (RebuildMode.RETITLE, "retitle"),
         (RebuildMode.DESCRIPTIONS, "picture descriptions"),
     ],
 )

@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Added
+
+- `processing.title_source`: `structure` (default) or `llm`, which titles every document with `title_model`.
+- `haiku-rag rebuild --retitle` (`RebuildMode.RETITLE`) regenerates every document's title, replacing titles set by hand.
+
 ## [0.114.1] - 2026-12-02
 
 ### Added

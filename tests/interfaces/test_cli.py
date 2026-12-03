@@ -881,6 +881,7 @@ def test_add_src_exits_1_when_files_failed(app_stub, failed, exit_code):
         ("--embed-only", "EMBED_ONLY"),
         ("--rechunk", "RECHUNK"),
         ("--title-only", "TITLE_ONLY"),
+        ("--retitle", "RETITLE"),
         ("--descriptions", "DESCRIPTIONS"),
         ("--set-embedder", "SET_EMBEDDER"),
         ("--reindex", "REINDEX"),

@@ -74,9 +74,10 @@ async def resolve_title(
     if not config.processing.auto_title:
         return None
 
-    structural = extract_structural_title(docling_document)
-    if structural:
-        return structural
+    if config.processing.title_source == "structure":
+        structural = extract_structural_title(docling_document)
+        if structural:
+            return structural
 
     try:
         return await generate_title_with_llm(config, content)
@@ -88,18 +89,15 @@ async def resolve_title(
 async def generate_title(config: AppConfig, document: Document) -> str | None:
     """Generate a title for a document.
 
-    Attempts structural extraction from the stored DoclingDocument, then falls
-    back to LLM generation. Bypasses the auto_title config since this is an
-    explicit call.
+    Follows ``processing.title_source`` and ignores ``auto_title``.
 
     Does NOT update the document — caller decides.
     """
-    docling_doc = document.get_docling_document()
-    content = document.content or ""
+    if config.processing.title_source == "structure":
+        docling_doc = document.get_docling_document()
+        if docling_doc is not None:
+            structural = extract_structural_title(docling_doc)
+            if structural:
+                return structural
 
-    if docling_doc is not None:
-        structural = extract_structural_title(docling_doc)
-        if structural:
-            return structural
-
-    return await generate_title_with_llm(config, content)
+    return await generate_title_with_llm(config, document.content or "")

@@ -581,12 +581,13 @@ async for doc_id in client.rebuild_database(mode=RebuildMode.ORIGINALS):
 - `RebuildMode.RECHUNK` - Re-chunk from the stored docling document, re-embed, recreate document items
 - `RebuildMode.EMBED_ONLY` - Keep existing chunks, only regenerate embeddings
 - `RebuildMode.TITLE_ONLY` - Generate titles for untitled documents (no re-chunking or re-embedding)
+- `RebuildMode.RETITLE` - Regenerate every document's title, replacing titles set by hand. When generation returns no title, the document keeps its current one
 - `RebuildMode.SET_EMBEDDER` - Adopt the configured embedder's provider, name and `query_prefix` without re-embedding. Raises `ConfigMismatchError` when the vector dimension or `document_prefix` differs
 - `RebuildMode.REINDEX` - Rebuild the full-text and scalar indexes from scratch, rewriting no rows. Leaves the vector index alone
 - `RebuildMode.ORIGINALS` - Store the original PDF or image of every document that has none, fetched from its source when its MD5 equals the one recorded at ingest. An attachment's bytes come from its parent PDF. Writes `original` and `original_sha256` only. Yields the id of each document whose original it stored. Raises `ValueError` while `storage.store_originals` is off
 - `RebuildMode.DESCRIPTIONS` - Run the VLM over picture bytes already stored on `document_items.picture_data`, patch descriptions into the docling blob, re-chunk + re-embed. Skips the docling parse entirely. Idempotent: pictures already carrying `meta.description.text` are not re-described, so the operation is safe to re-run.
 
-Every mode except `TITLE_ONLY`, `SET_EMBEDDER` and `ORIGINALS` ends by rebuilding the full-text and scalar indexes, whatever `storage.auto_vacuum` says. `FULL`, `RECHUNK`, `EMBED_ONLY` and `DESCRIPTIONS` also retrain the vector index if the database had one.
+Every mode except `TITLE_ONLY`, `RETITLE`, `SET_EMBEDDER` and `ORIGINALS` ends by rebuilding the full-text and scalar indexes, whatever `storage.auto_vacuum` says. `FULL`, `RECHUNK`, `EMBED_ONLY` and `DESCRIPTIONS` also retrain the vector index if the database had one.
 
 ### Generating titles
 
@@ -598,7 +599,7 @@ if title:
     await client.update_document(document_id=doc.id, title=title)
 ```
 
-Uses the same two-tier approach as automatic ingestion: structural extraction from DoclingDocument metadata first, with LLM fallback via `processing.title_model`. Unlike ingestion, this method does not catch exceptions. If the LLM call fails, the error propagates.
+Uses the same approach as automatic ingestion: structural extraction from DoclingDocument metadata first, with LLM fallback via `processing.title_model`, or the LLM alone when `processing.title_source` is `llm`. Unlike ingestion, this method does not catch exceptions. If the LLM call fails, the error propagates.
 
 To batch-generate titles for all untitled documents, use `RebuildMode.TITLE_ONLY`:
 
