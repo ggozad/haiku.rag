@@ -857,6 +857,13 @@ class IngesterConfig(ConfigModel):
     workers: WorkerConfig = Field(default_factory=WorkerConfig)
     api: APIConfig = Field(default_factory=APIConfig)
     maintenance: MaintenanceConfig = Field(default_factory=MaintenanceConfig)
+    max_concurrent_sweeps: int = Field(
+        default=4,
+        gt=0,
+        description="Source sweeps that run at once, across every database. "
+        "Each running sweep holds one queue connection, so keep it below the "
+        "queue's pool. Waiting sweeps queue for a slot.",
+    )
 
     @model_validator(mode="before")
     @classmethod

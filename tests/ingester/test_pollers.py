@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
+from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 
 from haiku.rag.circuit_breaker import CircuitBreaker
 from haiku.rag.client import HaikuRAG
@@ -1372,3 +1373,159 @@ async def test_a_source_without_counts_reports_no_unsupported_files(
     poller = _periodic(_StubSource("src", []), fs_config, jobs, sync)
     assert await poller._sweep_once() is True
     assert poller.unsupported_files == {}
+
+
+# --- concurrent sweeps ---
+
+
+class _ConcurrencySource(_StubSource):
+    """Holds each listing until `gate` is set, counting listings in flight."""
+
+    def __init__(self, source_id: str, gate: asyncio.Event, running: list[int]):
+        super().__init__(source_id, [])
+        self._gate = gate
+        self._running = running
+
+    async def discover(self, since=None, *, known_uris=None):
+        self._running[0] += 1
+        self._running[1] = max(self._running[1], self._running[0])
+        try:
+            await self._gate.wait()
+        finally:
+            self._running[0] -= 1
+        async for event in super().discover(since, known_uris=known_uris):
+            yield event
+
+
+async def test_sweep_slots_bound_the_sweeps_running_at_once(fs_config, jobs, sync):
+    gate = asyncio.Event()
+    running = [0, 0]  # in flight, most at once
+    slots = asyncio.Semaphore(2)
+    pollers = [
+        _periodic(
+            _ConcurrencySource(f"src{i}", gate, running),
+            fs_config,
+            jobs,
+            sync,
+            sweep_slots=slots,
+        )
+        for i in range(5)
+    ]
+    sweeps = [asyncio.create_task(p._sweep_once()) for p in pollers]
+    async with asyncio.timeout(5):
+        while running[0] < 2:
+            await asyncio.sleep(0.01)
+    await asyncio.sleep(0.1)
+    assert running == [2, 2]
+
+    gate.set()
+    assert await asyncio.gather(*sweeps) == [True] * 5
+    assert running[1] == 2
+
+
+async def test_a_stopped_poller_waiting_for_a_slot_does_not_sweep(
+    fs_config, jobs, sync
+):
+    slots = asyncio.Semaphore(1)
+    source = _StubSource("src", [])
+    poller = _periodic(source, fs_config, jobs, sync, sweep_slots=slots)
+    async with slots:
+        sweep = asyncio.create_task(poller._sweep_once())
+        await asyncio.sleep(0)
+        await poller.stop()
+    assert await sweep is False
+    assert source.discover_calls == 0
+
+
+async def test_manager_shares_one_sweep_limit_across_its_pollers(tmp_path, jobs, sync):
+    configs = [
+        FSSourceConfig(type="fs", id="docs", root=tmp_path),
+        HTTPSourceConfig(type="http", id="urls", urls=[]),
+    ]
+    limited = PollerManager(
+        configs=configs, job_repo=jobs, sync_repo=sync, max_concurrent_sweeps=3
+    )
+    slots = {id(p._sweep_slots) for p in limited.pollers}
+    assert len(slots) == 1
+    assert limited.pollers[0]._sweep_slots is not None
+    added = limited.build(HTTPSourceConfig(type="http", id="more", urls=[]))
+    assert added._sweep_slots is limited.pollers[0]._sweep_slots
+
+    unlimited = PollerManager(configs=configs, job_repo=jobs, sync_repo=sync)
+    assert all(p._sweep_slots is None for p in unlimited.pollers)
+
+
+# --- a queue with no free connection ---
+
+
+@pytest.fixture
+def slow_config(tmp_path):
+    return FSSourceConfig(type="fs", id="src", root=tmp_path, poll_interval_s=600.0)
+
+
+def _pool_exhausted(monkeypatch, sync):
+    async def _raise(source_id):
+        raise PoolTimeoutError("QueuePool limit of size 2 overflow 3 reached")
+
+    monkeypatch.setattr(sync, "get_revision_snapshot", _raise)
+
+
+async def test_a_sweep_without_a_queue_connection_is_not_a_source_failure(
+    slow_config, jobs, sync, monkeypatch
+):
+    poller = _periodic(_StubSource("src", []), slow_config, jobs, sync)
+    _pool_exhausted(monkeypatch, sync)
+
+    with capture_logs(_POLLER_LOGGER, logging.WARNING) as records:
+        assert await poller._sweep_once() is False
+
+    assert poller.last_skip_reason == "queue_busy"
+    assert poller.last_error is None
+    assert poller._breaker.consecutive_failures == 0
+    assert [r.levelno for r in records] == [logging.WARNING]
+    assert "no free queue connection" in records[0].getMessage()
+
+
+async def test_a_sweep_without_a_queue_connection_retries_with_backoff(
+    slow_config, jobs, sync, monkeypatch
+):
+    poller = _periodic(_StubSource("src", []), slow_config, jobs, sync)
+    assert poller._next_sweep_delay() == 600.0
+
+    with monkeypatch.context() as patch:
+        _pool_exhausted(patch, sync)
+        with capture_logs(_POLLER_LOGGER, logging.WARNING):
+            await poller._sweep_once()
+            assert 3.75 <= poller._next_sweep_delay() <= 6.25
+            await poller._sweep_once()
+            assert 7.5 <= poller._next_sweep_delay() <= 12.5
+
+    assert await poller._sweep_once() is True
+    assert poller._next_sweep_delay() == 600.0
+
+
+async def test_queue_busy_backoff_never_exceeds_the_poll_interval(
+    fs_config, jobs, sync, monkeypatch
+):
+    poller = _periodic(_StubSource("src", []), fs_config, jobs, sync)
+    _pool_exhausted(monkeypatch, sync)
+    with capture_logs(_POLLER_LOGGER, logging.WARNING):
+        await poller._sweep_once()
+    assert poller._next_sweep_delay() == fs_config.poll_interval_s
+
+
+async def test_a_discovery_failure_ends_the_queue_busy_backoff(
+    slow_config, jobs, sync, monkeypatch
+):
+    source = _StubSource("src", [])
+    poller = _periodic(source, slow_config, jobs, sync)
+    with monkeypatch.context() as patch:
+        _pool_exhausted(patch, sync)
+        with capture_logs(_POLLER_LOGGER, logging.WARNING):
+            await poller._sweep_once()
+
+    source.fail_with = RuntimeError("upstream down")
+    with capture_logs(_POLLER_LOGGER, logging.ERROR):
+        assert await poller._sweep_once() is False
+    assert poller._next_sweep_delay() == 600.0
+    assert poller._breaker.consecutive_failures == 1

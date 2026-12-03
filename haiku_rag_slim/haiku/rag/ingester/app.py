@@ -652,6 +652,7 @@ class IngesterApp:
             sync_repo=self._sync,
             supported_extensions=supported_extensions,
             default_max_attempts=self._config.ingester.workers.retry.max_attempts,
+            max_concurrent_sweeps=self._config.ingester.max_concurrent_sweeps,
         )
         ids = [poller.source_id for poller in manager.pollers]
         try:

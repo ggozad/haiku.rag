@@ -6,6 +6,11 @@
 
 - `processing.title_source`: `structure` (default) or `llm`, which titles every document with `title_model`.
 - `haiku-rag rebuild --retitle` (`RebuildMode.RETITLE`) regenerates every document's title, replacing titles set by hand.
+- `ingester.max_concurrent_sweeps` (default 4) bounds the source sweeps running at once across every database.
+
+### Fixed
+
+- `haiku-ingester serve` with hundreds of sources no longer exhausts the queue's connection pool on start: sweeps wait for a slot. A sweep that still finds no free queue connection is skipped with `last_skip_reason: queue_busy` and retried after a short backoff, without counting toward the source's circuit breaker or setting `last_error`.
 
 ## [0.114.1] - 2026-12-02
 

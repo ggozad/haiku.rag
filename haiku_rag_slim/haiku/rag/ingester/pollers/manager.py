@@ -33,11 +33,17 @@ class PollerManager:
         sync_repo: "SyncStateRepo",
         supported_extensions: list[str] | None = None,
         default_max_attempts: int = 5,
+        max_concurrent_sweeps: int | None = None,
     ):
         self._jobs = job_repo
         self._sync = sync_repo
         self._supported_extensions = supported_extensions
         self._default_max_attempts = default_max_attempts
+        self._sweep_slots = (
+            asyncio.Semaphore(max_concurrent_sweeps)
+            if max_concurrent_sweeps is not None
+            else None
+        )
         # Build eagerly so `sources` is available before `start()` — any
         # downstream component that holds the configured Source list (e.g.
         # WorkerPool) can do so via plain construction order.
@@ -61,6 +67,7 @@ class PollerManager:
                 sync_repo=self._sync,
                 breaker=breaker,
                 default_max_attempts=self._default_max_attempts,
+                sweep_slots=self._sweep_slots,
             )
         return PeriodicPoller(
             source=source,
@@ -69,6 +76,7 @@ class PollerManager:
             sync_repo=self._sync,
             breaker=breaker,
             default_max_attempts=self._default_max_attempts,
+            sweep_slots=self._sweep_slots,
         )
 
     async def start(self) -> None:

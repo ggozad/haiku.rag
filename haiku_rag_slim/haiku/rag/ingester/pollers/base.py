@@ -4,12 +4,15 @@ import random
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
+from sqlalchemy.exc import TimeoutError as PoolTimeoutError
+
 from haiku.rag.circuit_breaker import CircuitBreaker
 from haiku.rag.config import SourceConfig
 from haiku.rag.ingester.batch import BatchChange, BatchSourceSummary
 from haiku.rag.ingester.exceptions import EmptyListingError
 from haiku.rag.ingester.queue.models import JobOp, JobStatus, SyncRow
 from haiku.rag.ingester.queue.repository import JobRepo, SyncStateRepo
+from haiku.rag.ingester.workers.retry import RetryPolicy, compute_backoff
 from haiku.rag.sources.base import (
     Source,
     SourceEvent,
@@ -27,6 +30,10 @@ _STAGGER_FRACTION = 0.25
 
 # URIs per ownership lookup, bounding the filter's length.
 OWNERSHIP_BATCH = 500
+
+# Retry of a sweep that found no free queue connection, capped by the source's
+# poll interval.
+QUEUE_BUSY_RETRY = RetryPolicy(base_delay_s=5.0, max_delay_s=300.0)
 
 
 def _enqueue_extra() -> dict | None:
@@ -57,6 +64,7 @@ class BasePoller:
         sync_repo: SyncStateRepo,
         breaker: CircuitBreaker | None = None,
         default_max_attempts: int = 5,
+        sweep_slots: asyncio.Semaphore | None = None,
     ):
         self.source = source
         self.config = config
@@ -68,6 +76,10 @@ class BasePoller:
         # returns only once none of them can still enqueue, and a retry never
         # overlaps discovery.
         self._sweep_lock = asyncio.Lock()
+        # Shared by the manager's pollers, bounding the sweeps that run at once.
+        self._sweep_slots = sweep_slots
+        # Consecutive sweeps that found no free queue connection.
+        self._queue_busy = 0
         self._last_polled_at: datetime | None = None
         self._last_skip_reason: str | None = None
         self._last_error: str | None = None
@@ -152,11 +164,41 @@ class BasePoller:
         except TimeoutError:
             return False
 
+    def _next_sweep_delay(self) -> float:
+        """Seconds until the next periodic sweep: a short backoff while the
+        queue had no free connection, else the poll interval."""
+        if not self._queue_busy:
+            return self.config.poll_interval_s
+        return min(
+            compute_backoff(self._queue_busy, QUEUE_BUSY_RETRY),
+            self.config.poll_interval_s,
+        )
+
+    async def _sweep_periodically(self) -> None:  # pragma: no cover - event-loop glue
+        if not self._queue_busy and await self._stagger_start():
+            return
+        while not self._stop.is_set():
+            try:
+                await asyncio.wait_for(
+                    self._stop.wait(), timeout=self._next_sweep_delay()
+                )
+                return
+            except TimeoutError:
+                pass
+            await self._sweep_once()
+
     async def _sweep_once(self, *, skip_if_pending: bool = False) -> bool:
-        """One discover() sweep. Returns True on success, False if the poller
-        is stopped, the breaker is open, the sweep failed (and was recorded),
-        or `skip_if_pending` is set and the source has a queued or claimed
-        job."""
+        """One discover() sweep, once one of the manager's sweep slots is free.
+        Returns True on success, False if the poller is stopped, the breaker is
+        open, the queue had no free connection, the sweep failed (and was
+        recorded), or `skip_if_pending` is set and the source has a queued or
+        claimed job."""
+        if self._sweep_slots is None:
+            return await self._sweep_locked(skip_if_pending)
+        async with self._sweep_slots:
+            return await self._sweep_locked(skip_if_pending)
+
+    async def _sweep_locked(self, skip_if_pending: bool) -> bool:
         async with self._sweep_lock:
             if self._stop.is_set():
                 return False
@@ -220,6 +262,7 @@ class BasePoller:
                 await self._sync.batch_upsert(sync_batch)
                 self._record_unsupported_files()
                 self._breaker.record_success()
+                self._queue_busy = 0
                 self._last_polled_at = started
                 self._last_skip_reason = None
                 self._clear_error()
@@ -236,7 +279,23 @@ class BasePoller:
                         counts[SourceEventKind.UNCHANGED],
                     )
                 return True
+            except PoolTimeoutError as exc:
+                # The queue's pool is exhausted; the source itself is healthy.
+                self._queue_busy += 1
+                self._last_skip_reason = "queue_busy"
+                span.set_attribute("skipped", True)
+                span.set_attribute("skip_reason", "queue_busy")
+                span.set_attribute("queue_busy", self._queue_busy)
+                logger.warning(
+                    "Sweep of %s found no free queue connection "
+                    "(consecutive=%d); retrying after a backoff: %s",
+                    self.source_id,
+                    self._queue_busy,
+                    exc,
+                )
+                return False
             except Exception as exc:
+                self._queue_busy = 0
                 self._breaker.record_failure()
                 self._record_error(exc)
                 span.set_attribute(

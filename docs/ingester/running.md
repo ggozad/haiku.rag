@@ -143,6 +143,19 @@ ingester:
 
 The block replaces the worker's policy for that source's jobs. A field it leaves out takes the policy default, not the worker's value.
 
+## Concurrent sweeps
+
+Each source sweeps once at start, then every `poll_interval_s`. At most `max_concurrent_sweeps` sweeps run at once across every database, and the rest wait for a slot, so hundreds of sources starting together do not exhaust the queue's connection pool. Each running sweep holds one queue connection, so keep the value below the pool: 5 connections against a database server, 10 against SQLite.
+
+```yaml
+ingester:
+  max_concurrent_sweeps: 4
+```
+
+A full cycle takes roughly the number of sources times the average sweep, divided by `max_concurrent_sweeps`. Raise it when that exceeds `poll_interval_s`. Changing it needs a restart.
+
+A sweep that waits longer than 30 seconds for a queue connection gives up without counting as a discovery failure: it leaves `last_error` and the circuit breaker alone, sets `last_skip_reason` on `/sources` to `queue_busy`, and retries after a backoff from 5 seconds, doubling up to `poll_interval_s`.
+
 ## Circuit breaker
 
 After `failure_threshold` consecutive discovery failures, a source's circuit breaker opens and its polling pauses for `cooldown_s`. Other sources keep running.

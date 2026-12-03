@@ -37,6 +37,7 @@ class FSPoller(BasePoller):
         sync_repo,
         breaker: "CircuitBreaker | None" = None,
         default_max_attempts: int = 5,
+        sweep_slots: asyncio.Semaphore | None = None,
     ):
         super().__init__(
             source=source,
@@ -45,6 +46,7 @@ class FSPoller(BasePoller):
             sync_repo=sync_repo,
             breaker=breaker,
             default_max_attempts=default_max_attempts,
+            sweep_slots=sweep_slots,
         )
         self._fs_source: FSSource = source
         self._fs_config: FSSourceConfig = config
@@ -94,29 +96,13 @@ class FSPoller(BasePoller):
     async def run(self) -> None:
         await self._sweep_once()
         consume_task = asyncio.create_task(self._consume())
-        sweep_task = asyncio.create_task(self._sweep_loop())
+        sweep_task = asyncio.create_task(self._sweep_periodically())
         try:
             await self._stop.wait()
         finally:
             consume_task.cancel()
             sweep_task.cancel()
             await asyncio.gather(consume_task, sweep_task, return_exceptions=True)
-
-    async def _sweep_loop(self) -> None:  # pragma: no cover - event-loop glue
-        """Periodic full sweep. Catches files modified while the watcher
-        wasn't running (gaps between starts, races, FS events the OS dropped).
-        Sweep behaviour is unit-tested via `_sweep_once()` directly."""
-        if await self._stagger_start():
-            return
-        while not self._stop.is_set():
-            try:
-                await asyncio.wait_for(
-                    self._stop.wait(), timeout=self.config.poll_interval_s
-                )
-                return
-            except TimeoutError:
-                pass
-            await self._sweep_once()
 
     async def _consume(self) -> None:
         while True:
