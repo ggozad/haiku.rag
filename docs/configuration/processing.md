@@ -28,7 +28,8 @@ processing:
 
   # Automatic title generation
   auto_title: false                          # Auto-generate titles on ingestion
-  title_model:                               # LLM for title generation (fallback)
+  title_source: structure                    # structure (LLM as fallback) or llm
+  title_model:                               # LLM for title generation
     provider: ollama
     name: qwen3.8
     thinking: false
@@ -355,9 +356,17 @@ When `auto_title` is enabled, haiku.rag attempts to extract a title for each doc
 
 Priority order: HTML `<title>` (furniture layer) → h1/PDF title (body layer) → first section header → LLM generation.
 
+With `title_source: llm`, every title comes from `title_model`, which reads the first 2,000 characters of the document's Markdown. Use it when the structure gives poor titles, as in PDFs with a header or a heading that does not name the document:
+
+```yaml
+processing:
+  auto_title: true
+  title_source: llm
+```
+
 Explicit titles passed via `title=` parameter always take precedence and are never overridden. When updating documents, existing titles are preserved. Auto-generation only applies to untitled documents.
 
-To generate titles for existing untitled documents, use [`rebuild --title-only`](../cli.md#rebuild).
+To generate titles for existing untitled documents, use [`rebuild --title-only`](../cli.md#rebuild). To replace every title, titles set by hand included, use `rebuild --retitle`.
 
 ### PDF embedded attachments
 

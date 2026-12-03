@@ -167,6 +167,19 @@ class TestResolveTitle:
         result = await resolve_title(config, doc, "some content")
         assert result is None
 
+    async def test_llm_source_skips_the_structure(self, monkeypatch):
+        doc = DoclingDocument(name="test")
+        doc.add_text(label=DocItemLabel.TITLE, text="Structural Title")
+
+        async def llm(config, content):
+            return "Model Title"
+
+        monkeypatch.setattr("haiku.rag.client.titles.generate_title_with_llm", llm)
+        config = AppConfig(
+            processing=ProcessingConfig(auto_title=True, title_source="llm")
+        )
+        assert await resolve_title(config, doc, "some content") == "Model Title"
+
 
 # =========================================================================
 # Integration: create_document with auto_title
@@ -291,6 +304,18 @@ class TestGenerateTitle:
             title = await client.generate_title(doc)
             assert title == "Heading Present"
 
+    async def test_llm_source_skips_the_structure(self, temp_db_path, monkeypatch):
+        async def llm(config, content):
+            return "Model Title"
+
+        monkeypatch.setattr("haiku.rag.client.titles.generate_title_with_llm", llm)
+        config = AppConfig(processing=ProcessingConfig(title_source="llm"))
+        async with HaikuRAG(temp_db_path, config=config, create=True) as client:
+            doc = await client.create_document(
+                "# Heading Present\n\nBody text.", uri="test://gen-llm"
+            )
+            assert await client.generate_title(doc) == "Model Title"
+
 
 # =========================================================================
 # rebuild --title-only
@@ -330,6 +355,54 @@ class TestRebuildTitleOnly:
             updated_doc1 = await client.get_document_by_id(doc1.id)
             assert updated_doc1 is not None
             assert updated_doc1.title == "Doc With Heading"
+
+
+class TestRebuildRetitle:
+    async def test_replaces_every_title(self, temp_db_path):
+        """RETITLE regenerates titles, explicit ones included."""
+        from haiku.rag.client import RebuildMode
+
+        async with HaikuRAG(temp_db_path, create=True) as client:
+            explicit = await client.create_document(
+                "# First Heading\n\nContent.", uri="test://explicit", title="Mine"
+            )
+            untitled = await client.create_document(
+                "# Second Heading\n\nContent.", uri="test://untitled"
+            )
+
+            processed = [
+                doc_id
+                async for doc_id in client.rebuild_database(mode=RebuildMode.RETITLE)
+            ]
+
+            assert sorted(processed) == sorted([explicit.id, untitled.id])
+            first = await client.get_document_by_id(explicit.id)
+            second = await client.get_document_by_id(untitled.id)
+            assert first is not None and first.title == "First Heading"
+            assert second is not None and second.title == "Second Heading"
+
+    async def test_keeps_the_title_when_the_model_returns_none(
+        self, temp_db_path, monkeypatch
+    ):
+        from haiku.rag.client import RebuildMode
+
+        async def blank(config, document):
+            return None
+
+        monkeypatch.setattr("haiku.rag.client.rebuild.generate_title", blank)
+        async with HaikuRAG(temp_db_path, create=True) as client:
+            doc = await client.create_document(
+                "Content.", uri="test://kept", title="Mine", format="plain"
+            )
+
+            processed = [
+                doc_id
+                async for doc_id in client.rebuild_database(mode=RebuildMode.RETITLE)
+            ]
+
+            assert processed == []
+            stored = await client.get_document_by_id(doc.id)
+            assert stored is not None and stored.title == "Mine"
 
 
 async def test_generate_title_with_llm_returns_model_output(monkeypatch):

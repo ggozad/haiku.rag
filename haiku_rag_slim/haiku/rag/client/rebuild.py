@@ -205,8 +205,10 @@ async def _rebuild_locked(
     # fetches content and blobs one document at a time.
     documents = await session.list_documents(include_content=False)
 
-    if mode == RebuildMode.TITLE_ONLY:
-        async for doc_id in _rebuild_title_only(session, documents):
+    if mode in (RebuildMode.TITLE_ONLY, RebuildMode.RETITLE):
+        async for doc_id in _rebuild_titles(
+            session, documents, replace=mode == RebuildMode.RETITLE
+        ):
             yield doc_id
     elif mode == RebuildMode.EMBED_ONLY:
         async for doc_id in _rebuild_embed_only(
@@ -232,11 +234,11 @@ async def _rebuild_locked(
         async for doc_id in _rebuild_full(session, client, documents):
             yield doc_id
 
-    if mode != RebuildMode.TITLE_ONLY:
+    if mode not in (RebuildMode.TITLE_ONLY, RebuildMode.RETITLE):
         # The settings record the embedder whose vectors the chunks table
         # holds. A table the rebuild kept has the old embedder's vectors until
         # the loop ends, so an interrupted run keeps it recorded and a writable
-        # open refuses the mix. TITLE_ONLY writes no vectors and records nothing.
+        # open refuses the mix. Title modes write no vectors and record nothing.
         await SettingsRepository(session.store).save_current_settings()
         await session.store.rebuild_indexes()
         if incomplete.vector_index:
@@ -455,13 +457,13 @@ async def _hydrate(
         yield doc
 
 
-async def _rebuild_title_only(
-    session: SingleDatabaseSession, documents: list[Document]
+async def _rebuild_titles(
+    session: SingleDatabaseSession, documents: list[Document], *, replace: bool
 ) -> AsyncGenerator[str, None]:
-    """Generate titles for documents that don't have one."""
-    untitled = [d for d in documents if d.title is None]
+    """Generate titles for documents without one, or for every document."""
+    targets = documents if replace else [d for d in documents if d.title is None]
     pending: list[Document] = []
-    async for doc in _hydrate(session, untitled):
+    async for doc in _hydrate(session, targets):
         assert doc.id is not None
         try:
             title = await generate_title(session.config, doc)
@@ -474,20 +476,20 @@ async def _rebuild_title_only(
             doc.title = title
             pending.append(doc)
             if len(pending) >= _REBUILD_BATCH_SIZE:
-                for saved in await _write_titles(session, pending):
+                for saved in await _write_titles(session, pending, replace=replace):
                     assert saved.id is not None
                     yield saved.id
                 pending = []
-    for saved in await _write_titles(session, pending):
+    for saved in await _write_titles(session, pending, replace=replace):
         assert saved.id is not None
         yield saved.id
 
 
 async def _write_titles(
-    session: SingleDatabaseSession, titled: list[Document]
+    session: SingleDatabaseSession, titled: list[Document], *, replace: bool
 ) -> list[Document]:
-    """Write each generated title where the stored title is still empty, over
-    the stored record."""
+    """Write each generated title over the stored record. Without ``replace``,
+    write it only where the stored title is still empty."""
     from haiku.rag.utils.sql import build_document_id_filter
 
     if not titled:
@@ -500,13 +502,13 @@ async def _write_titles(
                 filter=build_document_id_filter([d.id for d in titled if d.id])
             )
         }
-        untitled = []
+        written = []
         for doc in titled:
             current = stored.get(doc.id)
-            if current is not None and current.title is None:
+            if current is not None and (replace or current.title is None):
                 current.title = doc.title
-                untitled.append(current)
-        return await repo.update_meta_all(untitled)
+                written.append(current)
+        return await repo.update_meta_all(written)
 
 
 async def _has_vector_index(session: SingleDatabaseSession) -> bool:
@@ -586,11 +588,11 @@ async def _resolve_rebuild_recovery(
     staging + marker, embed  → return True (resume phase 2 from staging)
     staging + marker, other  → drop both (staging is for embed-only; user picked a different mode)
 
-    TITLE_ONLY writes no chunks and leaves every state for a later rebuild.
+    Title modes write no chunks and leave every state for a later rebuild.
     """
     from haiku.rag.client import RebuildMode
 
-    if mode == RebuildMode.TITLE_ONLY:
+    if mode in (RebuildMode.TITLE_ONLY, RebuildMode.RETITLE):
         return False
 
     db = session.store.db

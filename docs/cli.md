@@ -207,7 +207,7 @@ Fetches the models the configuration needs, see [Installation](installation.md#p
 ### rebuild
 
 ```bash
-haiku-rag rebuild [--rechunk | --embed-only | --title-only | --descriptions | --set-embedder | --reindex | --originals]
+haiku-rag rebuild [--rechunk | --embed-only | --title-only | --retitle | --descriptions | --set-embedder | --reindex | --originals]
 ```
 
 | Mode | Flag | Use it when |
@@ -216,6 +216,7 @@ haiku-rag rebuild [--rechunk | --embed-only | --title-only | --descriptions | --
 | Rechunk | `--rechunk` | Chunking settings changed, or an upgrade changed how chunks or document items are extracted. Re-chunks stored content, re-embeds, recreates document items |
 | Embed only | `--embed-only` | The embedding model or `vector_dim` changed. Keeps chunks |
 | Title only | `--title-only` | Documents lack titles |
+| Retitle | `--retitle` | `processing.title_source` or `title_model` changed. Replaces every title, titles set by hand included |
 | Descriptions | `--descriptions` | Adding VLM picture descriptions to an existing database |
 | Set embedder | `--set-embedder` | The same model is now served by another stack (e.g. Ollama to vLLM) |
 | Reindex | `--reindex` | `doctor` reports rows outside the full-text index, an index is missing, or `search.fts_language` changed |
@@ -223,15 +224,15 @@ haiku-rag rebuild [--rechunk | --embed-only | --title-only | --descriptions | --
 
 A full rebuild re-converts a PDF's attachments from the bytes in that PDF. A document whose source is gone or fails to convert, and an attachment that its PDF's rebuild did not write, are re-chunked and re-embedded from their stored content.
 
-Every mode except `--title-only`, `--set-embedder` and `--originals` ends by rebuilding the full-text and scalar indexes, whatever `storage.auto_vacuum` says. A full rebuild, `--rechunk`, `--embed-only` and `--descriptions` also retrain the vector index if the database had one. `--reindex` rebuilds the full-text and scalar indexes from scratch and nothing else: it rewrites no rows and leaves the vector index alone.
+Every mode except `--title-only`, `--retitle`, `--set-embedder` and `--originals` ends by rebuilding the full-text and scalar indexes, whatever `storage.auto_vacuum` says. A full rebuild, `--rechunk`, `--embed-only` and `--descriptions` also retrain the vector index if the database had one. `--reindex` rebuilds the full-text and scalar indexes from scratch and nothing else: it rewrites no rows and leaves the vector index alone.
 
 A full rebuild, `--rechunk` and `--descriptions` replace the chunks of 50 documents at a time, each batch in one transaction, and leave the other documents' chunks as they were. A run that fails or is cancelled rolls its batch back and keeps every document searchable and the vector index in place. Run it again to finish. A process killed outright, by SIGKILL or the out-of-memory killer, can leave the batch it was writing without chunks until you run the rebuild again. When the vector dimension changed, they drop the chunks table before processing any document, so an interrupted run leaves the documents it did not reach without chunks.
 
-`--embed-only` always drops the chunks table, after copying it aside, and an interrupted run resumes from that copy. A rebuild that dropped the chunks table and did not finish marks the database incomplete: opening it warns, naming the rebuild to run again, and that run retrains the vector index if the database had one. `--embed-only` refuses to finish a full rebuild, `--rechunk` or `--descriptions`, since it cannot write chunks for the documents left without them. `--title-only`, `--set-embedder`, `--reindex` and `--originals` leave the mark in place.
+`--embed-only` always drops the chunks table, after copying it aside, and an interrupted run resumes from that copy. A rebuild that dropped the chunks table and did not finish marks the database incomplete: opening it warns, naming the rebuild to run again, and that run retrains the vector index if the database had one. `--embed-only` refuses to finish a full rebuild, `--rechunk` or `--descriptions`, since it cannot write chunks for the documents left without them. `--title-only`, `--retitle`, `--set-embedder`, `--reindex` and `--originals` leave the mark in place.
 
 `--originals` stores the original PDF or image of every document that has none. It fetches the document's source again and stores the bytes only when their MD5 equals the one recorded at ingest. An attachment's bytes come from its parent PDF. It converts, chunks and embeds nothing, and logs each document it skips with the reason: the source is unavailable or its MD5 differs. It refuses to run while `storage.store_originals` is off. Stop other processes writing the database first: a document they update during the run is left without an original.
 
-The database records the embedder that produced the vectors in the chunks table. A rebuild that keeps the table records the configured embedder once it has finished. An interrupted one to another embedder at the same dimension keeps the old one recorded while some documents already have the new one's vectors, so opening the database fails when writable and warns when read-only, until you run the rebuild again. A rebuild that empties the table, `--embed-only` or a dimension change, records the configured embedder as soon as the table is recreated. `--title-only` embeds nothing and records nothing.
+The database records the embedder that produced the vectors in the chunks table. A rebuild that keeps the table records the configured embedder once it has finished. An interrupted one to another embedder at the same dimension keeps the old one recorded while some documents already have the new one's vectors, so opening the database fails when writable and warns when read-only, until you run the rebuild again. A rebuild that empties the table, `--embed-only` or a dimension change, records the configured embedder as soon as the table is recreated. `--title-only` and `--retitle` embed nothing and record nothing.
 
 `--set-embedder` records the configured embedding provider, name and query prefix without re-embedding, and is rejected when the vector dimension or the document prefix changed.
 

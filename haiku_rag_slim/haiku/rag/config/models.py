@@ -399,6 +399,9 @@ class ProcessingConfig(ConfigModel):
     Document linked back to the wrapper via ``metadata.parent_uri``. Cap depth
     at 3 to bound nested-attachment recursion."""
     auto_title: bool = False
+    title_source: Literal["structure", "llm"] = "structure"
+    """``structure`` takes the title from the document's structure and asks
+    ``title_model`` only when it has none. ``llm`` always asks ``title_model``."""
     title_model: ModelConfig = Field(
         default_factory=lambda: ModelConfig(
             provider="ollama",
