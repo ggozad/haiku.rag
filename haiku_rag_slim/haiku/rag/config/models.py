@@ -599,6 +599,24 @@ class QueueConfig(ConfigModel):
         "than this many days. The reaper enforces it on reaper_interval_s. "
         "None disables pruning (keep all terminal rows).",
     )
+    pool_size: int = Field(
+        default=2,
+        gt=0,
+        description="Connections kept open to a database server queue. "
+        "Not used by a SQLite queue.",
+    )
+    max_overflow: int = Field(
+        default=3,
+        ge=0,
+        description="Connections opened past pool_size under load, to a database "
+        "server queue. Not used by a SQLite queue.",
+    )
+    pool_timeout: float = Field(
+        default=30.0,
+        gt=0,
+        description="Seconds a query waits for a free connection to a database "
+        "server queue before failing. Not used by a SQLite queue.",
+    )
 
 
 class RetryPolicyConfig(ConfigModel):

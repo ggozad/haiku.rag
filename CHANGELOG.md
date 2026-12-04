@@ -6,6 +6,7 @@
 
 - `processing.title_source`: `structure` (default) or `llm`, which titles every document with `title_model`.
 - `haiku-rag rebuild --retitle` (`RebuildMode.RETITLE`) regenerates every document's title, replacing titles set by hand.
+- `ingester.queue.pool_size`, `max_overflow` and `pool_timeout` size a database server queue's connection pool.
 
 ## [0.114.1] - 2026-12-02
 
