@@ -32,6 +32,17 @@ ingester:
 
 The `asyncpg` driver comes with the `ingester` extra. `dburi` overrides `path` and the `--queue` flag.
 
+Every poller, worker and API request of one ingester shares its connection pool. It keeps `pool_size` connections (default 2) open, opens up to `max_overflow` more under load (default 3), and fails a query that waits `pool_timeout` seconds (default 30) for a free one. Size it against the server's `max_connections` across every ingester sharing the queue:
+
+```yaml
+ingester:
+  queue:
+    dburi: postgresql+asyncpg://ingester_rw:${QUEUE_DB_PASSWORD}@db:5432/haiku_queue
+    namespace: papers
+    pool_size: 5
+    max_overflow: 5
+```
+
 Several ingesters share one Postgres queue, each under its own namespace and each writing its own databases. An ingester claims, counts, prunes and serves through its API the rows of its namespace and no others, so source ids need to be unique within a namespace, not across the queue. A namespace is stable across restarts and upgrades: an ingester started under a new one does not see the rows recorded under the old. Two constraints hold independently. A namespace has one process: a second one deletes the first's queued and claimed jobs at startup, as jobs of sources it does not configure. A database has one writer (see [storage](../configuration/storage.md)): two namespaces never ingest into the same database. The database role sees every row: namespaces separate ingesters in the application, not in Postgres.
 
 `serve`, `run-batch` and `--dry-run` refuse a server `dburi` without a namespace, and never create or migrate a server queue: they read its schema version and fail naming the command to run. A SQLite queue is owned by one process, migrates itself at startup and records its rows under `namespace`, empty unless configured.

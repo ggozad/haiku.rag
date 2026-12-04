@@ -33,8 +33,7 @@ def make_engine(config: QueueConfig) -> AsyncEngine:
     so reads (API stats/jobs) proceed concurrently with worker writes; the
     claim stays atomic via its single UPDATE statement, not the pool size.
     Postgres uses pool_pre_ping so a long-running ingester survives a DB
-    restart or idle connection drop, and holds at most five connections per
-    process."""
+    restart or idle connection drop, and sizes its pool from the config."""
     if config.dburi:
         url = make_url(config.dburi)
     else:
@@ -48,7 +47,11 @@ def make_engine(config: QueueConfig) -> AsyncEngine:
         engine = create_async_engine(url, pool_size=5, max_overflow=5)
     else:
         engine = create_async_engine(
-            url, pool_pre_ping=True, pool_size=2, max_overflow=3
+            url,
+            pool_pre_ping=True,
+            pool_size=config.pool_size,
+            max_overflow=config.max_overflow,
+            pool_timeout=config.pool_timeout,
         )
     install_sqlite_pragmas(engine)
     return engine

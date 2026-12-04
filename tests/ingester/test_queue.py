@@ -179,6 +179,26 @@ async def test_make_engine_postgres_pool():
         assert pool._pre_ping is True
         assert pool.size() == 2
         assert pool._max_overflow == 3
+        assert pool._timeout == 30
+    finally:
+        await engine.dispose()
+
+
+async def test_make_engine_postgres_pool_takes_the_configured_limits():
+    engine = make_engine(
+        QueueConfig(
+            dburi="postgresql+asyncpg://u:p@localhost/db",
+            pool_size=8,
+            max_overflow=4,
+            pool_timeout=10,
+        )
+    )
+    try:
+        pool = engine.pool
+        assert isinstance(pool, QueuePool)
+        assert pool.size() == 8
+        assert pool._max_overflow == 4
+        assert pool._timeout == 10
     finally:
         await engine.dispose()
 
