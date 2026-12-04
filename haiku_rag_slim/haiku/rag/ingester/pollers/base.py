@@ -1,6 +1,7 @@
 import asyncio
 import logging
 import random
+import time
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
@@ -27,6 +28,13 @@ _STAGGER_FRACTION = 0.25
 
 # URIs per ownership lookup, bounding the filter's length.
 OWNERSHIP_BATCH = 500
+
+# Longest a listed file waits in a sweep's buffer before its job is queued,
+# checked as the next file arrives. `http` probes each URL in turn, so a full
+# batch of its files can take minutes to list.
+ENQUEUE_AFTER_S = 5.0
+
+_now = time.monotonic
 
 
 def _enqueue_extra() -> dict | None:
@@ -200,23 +208,55 @@ class BasePoller:
                 }
                 enqueued = {SourceEventKind.UPSERT: 0, SourceEventKind.DELETE: 0}
                 sync_batch: list[SyncRow] = []
+                upserts: list[tuple[str, str | None]] = []
+                buffered_since = 0.0
                 deletes: list[SourceEvent] = []
-                async for event in self.source.discover(
-                    since=revisions, known_uris=known
-                ):
-                    counts[event.kind] += 1
-                    if event.kind is SourceEventKind.DELETE:
-                        deletes.append(event)
-                    elif await self._handle_event(event, sync_batch):
-                        enqueued[event.kind] += 1
+                try:
+                    async for event in self.source.discover(
+                        since=revisions, known_uris=known
+                    ):
+                        counts[event.kind] += 1
+                        if event.kind is SourceEventKind.DELETE:
+                            deletes.append(event)
+                        else:
+                            # Touch last_seen_at without changing the stored
+                            # revision: the worker writes it after a successful
+                            # ingestion, and may have written it since the
+                            # sweep took its snapshot.
+                            sync_batch.append(
+                                SyncRow(event.source_id, event.uri, None, None, False)
+                            )
+                        if event.kind is SourceEventKind.UPSERT:
+                            if not upserts:
+                                buffered_since = _now()
+                            upserts.append((event.uri, event.revision))
+                        if upserts and (
+                            len(upserts) == OWNERSHIP_BATCH
+                            or _now() - buffered_since >= ENQUEUE_AFTER_S
+                        ):
+                            enqueued[SourceEventKind.UPSERT] += await self._enqueue(
+                                JobOp.UPSERT, upserts
+                            )
+                            upserts = []
+                except Exception:
+                    # The files listed before a failure keep their jobs. Their
+                    # deletes wait for a listing that completes.
+                    await self._enqueue_after_failure(upserts)
+                    raise
+                enqueued[SourceEventKind.UPSERT] += await self._enqueue(
+                    JobOp.UPSERT, upserts
+                )
                 await self._check_listing(
                     listed=counts[SourceEventKind.UPSERT]
                     + counts[SourceEventKind.UNCHANGED],
                     deletes=[event.uri for event in deletes],
                 )
-                for event in deletes:
-                    if await self._handle_event(event, sync_batch):
-                        enqueued[SourceEventKind.DELETE] += 1
+                if self.config.delete_orphans:
+                    for start in range(0, len(deletes), OWNERSHIP_BATCH):
+                        batch = deletes[start : start + OWNERSHIP_BATCH]
+                        enqueued[SourceEventKind.DELETE] += await self._enqueue(
+                            JobOp.DELETE, [(e.uri, e.revision) for e in batch]
+                        )
                 await self._sync.batch_upsert(sync_batch)
                 self._record_unsupported_files()
                 self._breaker.record_success()
@@ -353,40 +393,23 @@ class BasePoller:
         if owned:
             raise EmptyListingError(self.source_id, owned, documents=True)
 
-    async def _handle_event(
-        self,
-        event: SourceEvent,
-        sync_batch: list[SyncRow],
-    ) -> bool:
-        """Enqueue the event's job and note its `sync_state` touch. Returns
-        whether a job was enqueued."""
-        if event.kind is SourceEventKind.UPSERT:
-            job = await self._jobs.enqueue(
-                event.source_id,
-                event.uri,
-                op=JobOp.UPSERT,
-                revision=event.revision,
-                max_attempts=max_attempts(self.config, self._default_max_attempts),
-                extra=_enqueue_extra(),
+    async def _enqueue_after_failure(self, upserts: list[tuple[str, str | None]]):
+        """Enqueue `upserts` from a failed listing, logging a queue error."""
+        try:
+            await self._enqueue(JobOp.UPSERT, upserts)
+        except Exception:
+            logger.warning(
+                "Could not enqueue the files %s listed before its listing failed",
+                self.source_id,
+                exc_info=True,
             )
-            # Don't write revision to sync_state here — the worker writes it
-            # after a successful ingestion. last_seen_at gets bumped to keep
-            # orphan detection accurate.
-            sync_batch.append(SyncRow(event.source_id, event.uri, None, None, False))
-            return job is not None
-        if event.kind is SourceEventKind.UNCHANGED:
-            # Touch last_seen_at without changing the stored revision, which a
-            # worker may have written since the sweep took its snapshot.
-            sync_batch.append(SyncRow(event.source_id, event.uri, None, None, False))
-            return False
-        if not self.config.delete_orphans:
-            return False
-        job = await self._jobs.enqueue(
-            event.source_id,
-            event.uri,
-            op=JobOp.DELETE,
-            revision=event.revision,
+
+    async def _enqueue(self, op: JobOp, items: list[tuple[str, str | None]]) -> int:
+        """Enqueue a job per `(uri, revision)` item. Returns how many."""
+        return await self._jobs.enqueue_many(
+            self.source_id,
+            op,
+            items,
             max_attempts=max_attempts(self.config, self._default_max_attempts),
             extra=_enqueue_extra(),
         )
-        return job is not None

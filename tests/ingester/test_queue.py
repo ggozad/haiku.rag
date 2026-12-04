@@ -370,6 +370,67 @@ async def test_enqueue_creates_queued_job(jobs):
     assert job.enqueued_at.tzinfo is not None
 
 
+async def test_enqueue_many_inserts_each_item_and_skips_a_live_uri(jobs):
+    live = await jobs.enqueue("s", "b", JobOp.UPSERT, revision="old")
+    assert live is not None
+
+    inserted = await jobs.enqueue_many(
+        "s",
+        JobOp.UPSERT,
+        [("a", "r1"), ("b", "r2"), ("c", None)],
+        max_attempts=7,
+        extra={"key": "value"},
+    )
+
+    assert inserted == 2
+    by_uri = {job.uri: job for job in await jobs.live_jobs(["s"])}
+    assert set(by_uri) == {"a", "b", "c"}
+    assert by_uri["b"].id == live.id and by_uri["b"].revision == "old"
+    assert by_uri["a"].revision == "r1" and by_uri["c"].revision is None
+    for uri in ("a", "c"):
+        job = by_uri[uri]
+        assert job.op is JobOp.UPSERT
+        assert job.status is JobStatus.QUEUED
+        assert job.max_attempts == 7
+        assert job.extra == {"key": "value"}
+
+
+async def test_enqueue_many_skips_a_stalled_revision_and_takes_a_new_one(jobs):
+    await jobs.enqueue("s", "a", JobOp.UPSERT, revision="r1")
+    claimed = await jobs.claim_next("w1")
+    assert claimed is not None
+    assert await jobs.mark_dead(claimed.id, "stalled", "w1", conversion_stalled=True)
+
+    assert await jobs.enqueue_many("s", JobOp.UPSERT, [("a", "r1")]) == 0
+    assert await jobs.enqueue_many("s", JobOp.UPSERT, [("a", "r2")]) == 1
+
+
+async def test_enqueue_many_jobs_are_claimed_in_item_order(jobs):
+    uris = [f"u{i:02}" for i in range(20)]
+    await jobs.enqueue_many("s", JobOp.UPSERT, [(uri, None) for uri in uris])
+
+    claimed = [await jobs.claim_next("w1") for _ in uris]
+
+    assert [job.uri for job in claimed if job is not None] == uris
+
+
+async def test_enqueue_many_of_nothing_inserts_nothing(jobs):
+    assert await jobs.enqueue_many("s", JobOp.DELETE, []) == 0
+    assert await jobs.list_jobs(source_id="s") == []
+
+
+async def test_enqueue_many_wakes_a_waiting_worker(jobs):
+    async def wait_for_a_job():
+        async with jobs.job_available:
+            await jobs.job_available.wait()
+
+    waiter = asyncio.create_task(wait_for_a_job())
+    await asyncio.sleep(0)
+    assert await jobs.enqueue_many("s", JobOp.UPSERT, [("a", None)]) == 1
+    async with asyncio.timeout(5):
+        await waiter
+
+
 async def test_enqueue_returns_none_on_live_conflict(jobs):
     first = await jobs.enqueue("s", "u", JobOp.UPSERT)
     second = await jobs.enqueue("s", "u", JobOp.UPSERT)

@@ -1,7 +1,7 @@
 import asyncio
 import json
 import uuid
-from collections.abc import Collection, Iterable, Mapping
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from datetime import UTC, datetime, timedelta
 
 import sqlalchemy as sa
@@ -168,6 +168,55 @@ class JobRepo:
             async with self.job_available:
                 self.job_available.notify_all()
         return _row_to_job(row) if row else None
+
+    async def enqueue_many(
+        self,
+        source_id: str,
+        op: JobOp,
+        items: Sequence[tuple[str, str | None]],
+        *,
+        max_attempts: int = 5,
+        extra: dict | None = None,
+    ) -> int:
+        """Enqueue a job per `(uri, revision)` item in one insert. Skips the
+        items `enqueue` would return None for. Returns how many it inserted."""
+        if not items:
+            return 0
+        now = datetime.now(UTC)
+        extra_json = json.dumps(extra) if extra is not None else None
+        stmt = (
+            _insert(jobs, self._dialect)
+            .values(
+                [
+                    {
+                        "id": str(uuid.uuid4()),
+                        "namespace": self._namespace,
+                        "source_id": source_id,
+                        "uri": uri,
+                        "op": op.value,
+                        "content_hash": None,
+                        "revision": revision,
+                        "status": "queued",
+                        "attempts": 0,
+                        "max_attempts": max_attempts,
+                        "last_error": None,
+                        "extra": extra_json,
+                        "enqueued_at": now.isoformat(),
+                        # Each row a microsecond after the last: claims follow item order.
+                        "scheduled_at": (now + timedelta(microseconds=i)).isoformat(),
+                    }
+                    for i, (uri, revision) in enumerate(items)
+                ]
+            )
+            .on_conflict_do_nothing()
+            .returning(jobs.c.id)
+        )
+        async with self._engine.begin() as conn:
+            inserted = len((await conn.execute(stmt)).all())
+        if inserted:
+            async with self.job_available:
+                self.job_available.notify_all()
+        return inserted
 
     def _ready(
         self, now: str, source_ids: Collection[str] | None

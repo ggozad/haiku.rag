@@ -410,14 +410,38 @@ async def test_dry_run_of_an_empty_listing_fails_without_a_document_store(
     assert poller.last_error == str(EmptyListingError("src", 1))
 
 
-async def test_deletes_before_a_failed_listing_are_not_enqueued(fs_config, jobs, sync):
+async def test_a_failed_listing_enqueues_its_upserts_and_none_of_its_deletes(
+    fs_config, jobs, sync
+):
     poller = _periodic(_FailsMidway("src"), fs_config, jobs, sync)
 
     with capture_logs(_POLLER_LOGGER, logging.ERROR):
         assert await poller._sweep_once() is False
 
-    ops = [job.op for job in await jobs.list_jobs(source_id="src")]
-    assert JobOp.DELETE not in ops
+    queued = [(job.op, job.uri) for job in await jobs.list_jobs(source_id="src")]
+    assert queued == [(JobOp.UPSERT, "file:///kept.md")]
+
+
+async def test_a_failed_listing_keeps_its_error_when_its_upserts_cannot_be_queued(
+    fs_config, jobs, sync, monkeypatch
+):
+    async def queue_down(*args, **kwargs):
+        raise OSError("queue down")
+
+    monkeypatch.setattr(jobs, "enqueue_many", queue_down)
+    poller = _periodic(_FailsMidway("src"), fs_config, jobs, sync)
+
+    with capture_logs(_POLLER_LOGGER, logging.WARNING) as records:
+        assert await poller._sweep_once() is False
+
+    assert poller.last_error == "listing broke"
+    assert [(r.levelno, r.getMessage()) for r in records][:1] == [
+        (
+            logging.WARNING,
+            "Could not enqueue the files src listed before its listing failed",
+        )
+    ]
+    assert records[1].levelno == logging.ERROR
 
 
 async def test_delete_event_skipped_when_delete_orphans_false(fs_config, jobs, sync):
@@ -1372,3 +1396,115 @@ async def test_a_source_without_counts_reports_no_unsupported_files(
     poller = _periodic(_StubSource("src", []), fs_config, jobs, sync)
     assert await poller._sweep_once() is True
     assert poller.unsupported_files == {}
+
+
+async def test_a_sweep_enqueues_its_new_files_in_batches(
+    fs_config, jobs, sync, caplog, monkeypatch
+):
+    monkeypatch.setattr(base, "_now", lambda: 0.0)
+    uris = [f"file:///{i}.md" for i in range(base.OWNERSHIP_BATCH * 2 + 1)]
+    source = _StubSource("src", [[_event(uri) for uri in uris]])
+    poller = _periodic(source, fs_config, jobs, sync)
+    batches: list[int] = []
+    enqueue_many = jobs.enqueue_many
+
+    async def counting(source_id, op, items, **kwargs):
+        batches.append(len(items))
+        return await enqueue_many(source_id, op, items, **kwargs)
+
+    monkeypatch.setattr(jobs, "enqueue_many", counting)
+    with (
+        caplog.at_level(logging.INFO, logger=_POLLER_LOGGER.name),
+        capture_logs(_POLLER_LOGGER, logging.INFO) as records,
+    ):
+        assert await poller._sweep_once() is True
+
+    assert batches == [base.OWNERSHIP_BATCH, base.OWNERSHIP_BATCH, 1]
+    assert {job.uri for job in await jobs.live_jobs(["src"])} == set(uris)
+    assert [r.getMessage() for r in records] == [
+        f"Swept src: {len(uris)} upsert, 0 delete, 0 unchanged"
+    ]
+
+
+async def test_a_sweep_enqueues_its_deletes_in_batches(
+    fs_config, jobs, sync, monkeypatch
+):
+    monkeypatch.setattr(base, "OWNERSHIP_BATCH", 2)
+    gone = ["file:///a.md", "file:///b.md", "file:///c.md"]
+    source = _StubSource(
+        "src",
+        [
+            [_event("file:///kept.md", kind=SourceEventKind.UNCHANGED)]
+            + [_event(uri, kind=SourceEventKind.DELETE) for uri in gone]
+        ],
+    )
+    poller = _periodic(source, fs_config, jobs, sync)
+    batches: list[tuple[JobOp, list[str]]] = []
+    enqueue_many = jobs.enqueue_many
+
+    async def recording(source_id, op, items, **kwargs):
+        batches.append((op, [uri for uri, _ in items]))
+        return await enqueue_many(source_id, op, items, **kwargs)
+
+    monkeypatch.setattr(jobs, "enqueue_many", recording)
+    assert await poller._sweep_once() is True
+
+    assert batches == [
+        (JobOp.UPSERT, []),
+        (JobOp.DELETE, gone[:2]),
+        (JobOp.DELETE, gone[2:]),
+    ]
+    assert {job.uri for job in await jobs.live_jobs(["src"])} == set(gone)
+
+
+async def test_a_slow_listing_enqueues_what_it_buffered_after_the_wait(
+    fs_config, jobs, sync, monkeypatch
+):
+    wait = base.ENQUEUE_AFTER_S
+    clock = iter([0.0, 0.0, wait / 2, wait, wait, wait * 1.2])
+    monkeypatch.setattr(base, "_now", lambda: next(clock))
+    uris = [f"file:///{i}.md" for i in range(4)]
+    source = _StubSource("src", [[_event(uri) for uri in uris]])
+    poller = _periodic(source, fs_config, jobs, sync)
+    batches: list[list[str]] = []
+    enqueue_many = jobs.enqueue_many
+
+    async def recording(source_id, op, items, **kwargs):
+        batches.append([uri for uri, _ in items])
+        return await enqueue_many(source_id, op, items, **kwargs)
+
+    monkeypatch.setattr(jobs, "enqueue_many", recording)
+    assert await poller._sweep_once() is True
+
+    assert batches[:2] == [uris[:3], uris[3:]]
+
+
+async def test_unchanged_files_do_not_hold_a_buffered_upsert_past_the_wait(
+    fs_config, jobs, sync, monkeypatch
+):
+    wait = base.ENQUEUE_AFTER_S
+    clock = iter([0.0, 0.0, wait / 2, wait, wait, wait * 1.2])
+    monkeypatch.setattr(base, "_now", lambda: next(clock))
+    source = _StubSource(
+        "src",
+        [
+            [
+                _event("file:///a.md"),
+                _event("file:///b.md", kind=SourceEventKind.UNCHANGED),
+                _event("file:///c.md", kind=SourceEventKind.UNCHANGED),
+                _event("file:///d.md"),
+            ]
+        ],
+    )
+    poller = _periodic(source, fs_config, jobs, sync)
+    batches: list[list[str]] = []
+    enqueue_many = jobs.enqueue_many
+
+    async def recording(source_id, op, items, **kwargs):
+        batches.append([uri for uri, _ in items])
+        return await enqueue_many(source_id, op, items, **kwargs)
+
+    monkeypatch.setattr(jobs, "enqueue_many", recording)
+    assert await poller._sweep_once() is True
+
+    assert batches[:2] == [["file:///a.md"], ["file:///d.md"]]

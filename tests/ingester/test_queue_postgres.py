@@ -35,6 +35,7 @@ from haiku.rag.config import (
 )
 from haiku.rag.ingester.app import IngesterApp
 from haiku.rag.ingester.exceptions import QueueError
+from haiku.rag.ingester.pollers.base import OWNERSHIP_BATCH
 from haiku.rag.ingester.queue.db import SCHEMA_VERSION, metadata
 from haiku.rag.ingester.queue.migrations import apply_migrations, open_queue
 from haiku.rag.ingester.queue.models import FileCounts, JobOp, JobStatus, SyncRow
@@ -74,6 +75,37 @@ async def test_enqueue_dedup_via_partial_unique_index(postgres_dburi):
         second = await jobs.enqueue("s", "u", JobOp.DELETE)
         assert first is not None
         assert second is None
+
+
+async def test_enqueue_many_skips_live_and_stalled_rows_in_one_insert(postgres_dburi):
+    async with queue_engine(postgres_dburi) as engine:
+        jobs = JobRepo(engine)
+        await jobs.enqueue("s", "stalled", JobOp.UPSERT, revision="r1")
+        claimed = await jobs.claim_next("w1")
+        assert claimed is not None
+        await jobs.mark_dead(claimed.id, "stalled", "w1", conversion_stalled=True)
+        live = await jobs.enqueue("s", "live", JobOp.UPSERT, revision="old")
+        assert live is not None
+
+        inserted = await jobs.enqueue_many(
+            "s",
+            JobOp.UPSERT,
+            [("stalled", "r1"), ("live", "new"), ("a", "r1"), ("b", None)],
+        )
+
+        assert inserted == 2
+        by_uri = {job.uri: job for job in await jobs.live_jobs(["s"])}
+        assert set(by_uri) == {"live", "a", "b"}
+        assert by_uri["live"].id == live.id
+        assert await jobs.enqueue_many("s", JobOp.UPSERT, [("stalled", "r2")]) == 1
+
+
+async def test_enqueue_many_inserts_a_full_sweep_batch(postgres_dburi):
+    async with queue_engine(postgres_dburi) as engine:
+        jobs = JobRepo(engine)
+        items = [(f"u{i}", f"r{i}") for i in range(OWNERSHIP_BATCH)]
+        assert await jobs.enqueue_many("s", JobOp.UPSERT, items) == OWNERSHIP_BATCH
+        assert len(await jobs.live_jobs(["s"])) == OWNERSHIP_BATCH
 
 
 async def test_enqueue_after_terminal_succeeds(postgres_dburi):
