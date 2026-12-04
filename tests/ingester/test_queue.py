@@ -1453,6 +1453,21 @@ async def test_sync_state_revision_snapshot_excludes_null_revision_rows(sync):
     assert await sync.list_known_uris("s") == {"u"}
 
 
+async def test_known_revisions_maps_each_known_uri_of_the_source_to_its_revision(
+    engine, sync
+):
+    await sync.upsert("s", "revisioned", revision="v1")
+    await sync.upsert("s", "unrevisioned")
+    await sync.upsert("other-source", "x", revision="v9")
+    await SyncStateRepo(engine, namespace="elsewhere").upsert("s", "y", revision="v8")
+
+    assert await sync.known_revisions("s") == {
+        "revisioned": "v1",
+        "unrevisioned": None,
+    }
+    assert await sync.known_revisions("none") == {}
+
+
 async def test_sync_state_upsert_preserves_revision_when_none(sync):
     """upsert(revision=None) leaves an existing revision in place."""
     await sync.upsert("s", "u", revision="v1", content_hash="hash-v1")

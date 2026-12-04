@@ -1479,6 +1479,48 @@ async def test_a_slow_listing_enqueues_what_it_buffered_after_the_wait(
     assert batches[:2] == [uris[:3], uris[3:]]
 
 
+async def test_a_sweep_reads_sync_state_once_before_discovery(
+    fs_config, jobs, sync, monkeypatch
+):
+    await sync.upsert("src", "file:///a.md", revision="v1")
+    await sync.upsert("src", "file:///gone.md")
+    source = _StubSource(
+        "src",
+        [
+            [
+                _event("file:///a.md", kind=SourceEventKind.UNCHANGED),
+                _event("file:///gone.md", kind=SourceEventKind.DELETE),
+            ]
+        ],
+    )
+    seen: list[tuple[object, object]] = []
+
+    async def discover(since=None, *, known_uris=None):
+        seen.append((since, known_uris))
+        async for event in _StubSource.discover(source, since, known_uris=known_uris):
+            yield event
+
+    monkeypatch.setattr(source, "discover", discover)
+    reads: list[str] = []
+    for name in ("known_revisions", "get_revision_snapshot", "list_known_uris"):
+        original = getattr(sync, name)
+
+        async def counted(source_id, _name=name, _original=original):
+            reads.append(_name)
+            return await _original(source_id)
+
+        monkeypatch.setattr(sync, name, counted)
+
+    poller = _periodic(source, fs_config, jobs, sync)
+    ok, _summary, _changes = await poller._dry_run_once()
+    assert ok is True
+    assert await poller._sweep_once() is True
+
+    assert reads == ["known_revisions", "known_revisions"]
+    expected = ({"file:///a.md": "v1"}, {"file:///a.md", "file:///gone.md"})
+    assert seen == [expected, expected]
+
+
 async def test_unchanged_files_do_not_hold_a_buffered_upsert_past_the_wait(
     fs_config, jobs, sync, monkeypatch
 ):

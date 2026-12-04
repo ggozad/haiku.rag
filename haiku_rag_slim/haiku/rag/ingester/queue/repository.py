@@ -898,6 +898,17 @@ class SyncStateRepo:
         self._namespace = namespace
         self._owned = sync_state.c.namespace == namespace
 
+    async def known_revisions(self, source_id: str) -> dict[str, str | None]:
+        """Every URI the source has produced, with its stored revision or None.
+        One read gives a sweep both `list_known_uris` and
+        `get_revision_snapshot`."""
+        query = sa.select(sync_state.c.uri, sync_state.c.revision).where(
+            self._owned, sync_state.c.source_id == source_id
+        )
+        async with self._engine.connect() as conn:
+            rows = (await conn.execute(query)).all()
+        return {uri: revision for uri, revision in rows}
+
     async def get_revision_snapshot(self, source_id: str) -> dict[str, str]:
         """uri -> revision map for URIs that have a stored revision. Sources
         compare current revision against this map to decide UPSERT vs

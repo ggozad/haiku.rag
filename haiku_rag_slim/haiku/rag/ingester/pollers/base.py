@@ -199,8 +199,7 @@ class BasePoller:
                 return False
             try:
                 started = datetime.now(UTC)
-                revisions = await self._sync.get_revision_snapshot(self.source_id)
-                known = await self._sync.list_known_uris(self.source_id)
+                revisions, known = await self._sync_snapshot()
                 counts = {
                     SourceEventKind.UPSERT: 0,
                     SourceEventKind.DELETE: 0,
@@ -315,8 +314,7 @@ class BasePoller:
                 return False, summary, changes
             try:
                 started = datetime.now(UTC)
-                revisions = await self._sync.get_revision_snapshot(self.source_id)
-                known = await self._sync.list_known_uris(self.source_id)
+                revisions, known = await self._sync_snapshot()
                 async for event in self.source.discover(
                     since=revisions, known_uris=known
                 ):
@@ -375,6 +373,12 @@ class BasePoller:
                     exc,
                 )
                 return False, BatchSourceSummary(source_id=self.source_id), []
+
+    async def _sync_snapshot(self) -> tuple[dict[str, str], set[str]]:
+        """The source's stored revisions, and every URI it has produced."""
+        known = await self._sync.known_revisions(self.source_id)
+        revisions = {uri: rev for uri, rev in known.items() if rev is not None}
+        return revisions, set(known)
 
     async def _check_listing(self, *, listed: int, deletes: list[str]) -> None:
         """Raise for a listing that returned nothing but deletes of stored
