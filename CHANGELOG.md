@@ -10,7 +10,7 @@
 
 ### Changed
 
-- An ingester sweep enqueues its jobs in batches of 500, one insert per batch.
+- An ingester sweep writes its jobs and `sync_state` rows in batches of 500, one statement per batch.
 
 ## [0.114.1] - 2026-12-02
 

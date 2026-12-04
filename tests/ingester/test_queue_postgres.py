@@ -39,7 +39,11 @@ from haiku.rag.ingester.pollers.base import OWNERSHIP_BATCH
 from haiku.rag.ingester.queue.db import SCHEMA_VERSION, metadata
 from haiku.rag.ingester.queue.migrations import apply_migrations, open_queue
 from haiku.rag.ingester.queue.models import FileCounts, JobOp, JobStatus, SyncRow
-from haiku.rag.ingester.queue.repository import JobRepo, SyncStateRepo
+from haiku.rag.ingester.queue.repository import (
+    UPSERT_BATCH,
+    JobRepo,
+    SyncStateRepo,
+)
 from tests.ingester.conftest import seed_file_states
 
 pytestmark = pytest.mark.integration
@@ -237,6 +241,48 @@ async def test_sync_state_batch_upsert(postgres_dburi):
             ]
         )
         assert await sync.get_revision_snapshot("s") == {"u1": "r1", "u2": "r2"}
+
+
+async def test_sync_state_batch_upsert_keeps_stored_state_and_takes_a_repeated_uri(
+    postgres_dburi,
+):
+    async with queue_engine(postgres_dburi) as engine:
+        sync = SyncStateRepo(engine)
+        await sync.upsert("s", "kept", revision="r1", content_hash="h1", ingested=True)
+        before = await sync.get_row("s", "kept")
+        assert before is not None
+
+        await sync.batch_upsert(
+            [
+                SyncRow("s", "kept", None, None, False),
+                SyncRow("s", "new", "r1", "h1", True),
+                SyncRow("s", "new", None, None, False),
+            ]
+        )
+        new = await sync.get_row("s", "new")
+        assert new is not None
+        assert (new.revision, new.content_hash) == ("r1", "h1")
+        assert new.last_ingested_at is not None
+
+        after = await sync.get_row("s", "kept")
+        assert after is not None
+        assert (after.revision, after.content_hash) == ("r1", "h1")
+        assert after.last_ingested_at == before.last_ingested_at
+        assert await sync.list_known_uris("s") == {"kept", "new"}
+
+
+async def test_sync_state_batch_upsert_writes_more_than_one_statement(postgres_dburi):
+    async with queue_engine(postgres_dburi) as engine:
+        sync = SyncStateRepo(engine)
+        await sync.upsert("s", "u0", revision="kept")
+        await sync.batch_upsert(
+            [
+                SyncRow("s", f"u{i}", None, None, False)
+                for i in range(UPSERT_BATCH * 2 + 1)
+            ]
+        )
+        assert len(await sync.list_known_uris("s")) == UPSERT_BATCH * 2 + 1
+        assert await sync.get_revision_snapshot("s") == {"u0": "kept"}
 
 
 async def test_sync_state_retire(postgres_dburi):

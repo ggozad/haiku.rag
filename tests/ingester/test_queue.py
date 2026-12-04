@@ -1523,6 +1523,68 @@ async def test_sync_state_batch_upsert_preserves_revision_when_none(sync):
     assert row.content_hash == "keep-hash"
 
 
+async def test_sync_state_batch_upsert_writes_500_rows_per_statement(engine, sync):
+    inserts: list[str] = []
+
+    def record(conn, cursor, statement, *args):
+        if statement.lstrip().upper().startswith("INSERT"):
+            inserts.append(statement)
+
+    event.listen(engine.sync_engine, "before_cursor_execute", record)
+    try:
+        await sync.batch_upsert(
+            [SyncRow("s", f"u{i}", None, None, False) for i in range(1001)]
+        )
+    finally:
+        event.remove(engine.sync_engine, "before_cursor_execute", record)
+
+    assert len(inserts) == 3
+    assert len(await sync.list_known_uris("s")) == 1001
+
+
+async def test_sync_state_batch_upsert_keeps_stored_state_beside_new_rows(sync):
+    await sync.upsert("s", "kept", revision="r1", content_hash="h1", ingested=True)
+    before = await sync.get_row("s", "kept")
+    assert before is not None and before.last_ingested_at is not None
+
+    await sync.batch_upsert(
+        [
+            SyncRow("s", "kept", None, None, False),
+            SyncRow("s", "new", None, None, False),
+            SyncRow("s", "new", None, None, False),
+        ]
+    )
+
+    after = await sync.get_row("s", "kept")
+    assert after is not None
+    assert (after.revision, after.content_hash) == ("r1", "h1")
+    assert after.last_ingested_at == before.last_ingested_at
+    assert after.last_seen_at >= before.last_seen_at
+    assert await sync.list_known_uris("s") == {"kept", "new"}
+
+
+async def test_sync_state_batch_upsert_merges_a_repeated_uri_as_sequential_upserts(
+    sync,
+):
+    await sync.batch_upsert(
+        [
+            SyncRow("s", "ingested", "r1", "h1", True),
+            SyncRow("s", "ingested", None, None, False),
+            SyncRow("s", "revised", "r1", None, False),
+            SyncRow("s", "revised", "r2", "h2", False),
+        ]
+    )
+
+    ingested = await sync.get_row("s", "ingested")
+    assert ingested is not None
+    assert (ingested.revision, ingested.content_hash) == ("r1", "h1")
+    assert ingested.last_ingested_at is not None
+    revised = await sync.get_row("s", "revised")
+    assert revised is not None
+    assert (revised.revision, revised.content_hash) == ("r2", "h2")
+    assert revised.last_ingested_at is None
+
+
 async def test_sync_state_batch_upsert_empty_is_noop(sync):
     """batch_upsert with an empty list does nothing."""
     await sync.batch_upsert([])
