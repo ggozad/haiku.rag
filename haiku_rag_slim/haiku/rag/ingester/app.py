@@ -283,6 +283,7 @@ class IngesterApp:
         self._maintenance: dict[str, DatabaseMaintenance] = {}
         # Set by `serve`: each database then maintains itself while it runs.
         self._maintaining = False
+        self._maintenance_slots: asyncio.Semaphore | None = None
         queue = config.ingester.queue
         if (
             queue.dburi
@@ -580,12 +581,17 @@ class IngesterApp:
         if maintenance_config.enabled:
             from haiku.rag.ingester.maintenance import DatabaseMaintenance
 
+            if self._maintenance_slots is None:
+                self._maintenance_slots = asyncio.Semaphore(
+                    maintenance_config.concurrent_passes
+                )
             database.maintenance = DatabaseMaintenance(
                 name,
                 database.client,
                 self._pool,
                 database.source_ids,
                 maintenance_config,
+                self._maintenance_slots,
             )
             self._maintenance[name] = database.maintenance
             if self._maintaining:

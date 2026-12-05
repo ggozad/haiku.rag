@@ -129,14 +129,44 @@ class _Spy:
         monkeypatch.setattr(maintenance, "maintain", _maintain)
 
 
-def _maintenance(client, pool, quiet_s=60.0, max_wait_s=600.0) -> DatabaseMaintenance:
+def _maintenance(
+    client, pool, quiet_s=60.0, max_wait_s=600.0, source_ids=("a",), slots=None
+) -> DatabaseMaintenance:
     return DatabaseMaintenance(
         "db",
         client,
         pool,
-        ["a"],
+        source_ids,
         MaintenanceConfig(enabled=True, quiet_s=quiet_s, max_wait_s=max_wait_s),
+        slots or asyncio.Semaphore(1),
     )
+
+
+async def test_a_pass_waits_for_a_slot_before_pausing(client, jobs, sync, monkeypatch):
+    pool = _pool(client, jobs, sync, "a", "b")
+    release = asyncio.Event()
+    paused: list[set[str]] = []
+
+    async def _maintain(_client):
+        paused.append(set(pool._paused))
+        await release.wait()
+        return MaintenanceResult(vacuumed=True, index_built=False)
+
+    monkeypatch.setattr(maintenance, "maintain", _maintain)
+    slots = asyncio.Semaphore(1)
+    first = asyncio.create_task(
+        _maintenance(client, pool, source_ids=["a"], slots=slots).run_once()
+    )
+    second = asyncio.create_task(
+        _maintenance(client, pool, source_ids=["b"], slots=slots).run_once()
+    )
+    await _until(lambda: bool(paused))
+    await asyncio.sleep(0.05)
+    assert paused == [{"a"}]
+
+    release.set()
+    await asyncio.gather(first, second)
+    assert paused == [{"a"}, {"b"}]
 
 
 async def test_a_pass_holds_its_databases_claims(client, jobs, sync, monkeypatch):

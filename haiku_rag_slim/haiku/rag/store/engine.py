@@ -46,6 +46,16 @@ logger = logging.getLogger(__name__)
 MAX_VECTOR_INDEX_SEGMENTS = 4
 
 
+async def open_lance(table: lancedb.AsyncTable) -> "lance.LanceDataset":
+    """`table.to_lance()`, opened on a worker thread: the open reads the
+    manifest, from object storage when the table lives there."""
+    uri, version = await table.uri(), await table.version()
+    options = await table.latest_storage_options()
+    return await asyncio.to_thread(
+        lance.dataset, uri, version=version, storage_options=options
+    )
+
+
 def _optimize_indices(dataset: "lance.LanceDataset") -> None:
     """Index new rows, merging the vector index once it exceeds its segment cap.
 
@@ -760,7 +770,7 @@ class Store:
         The step mutates the dataset behind the open handle, so the refresh has
         to happen whether or not it succeeded: a step that commits and then
         fails would otherwise leave the handle on a superseded version. The
-        dataset comes from `to_lance()` so object-storage credentials travel
+        dataset comes from `open_lance` so object-storage credentials travel
         with it, and it is re-obtained per step because each commit supersedes
         the version the previous one pinned.
 
@@ -773,7 +783,7 @@ class Store:
         """
 
         async def step_and_refresh() -> None:
-            dataset = await table.to_lance()
+            dataset = await open_lance(table)
             try:
                 await asyncio.to_thread(step, dataset)
             finally:
@@ -795,7 +805,7 @@ class Store:
         time: lance's default of one per core multiplies the memory of a pass
         and runs many-core hosts out of file descriptors.
         """
-        dataset = await table.to_lance()
+        dataset = await open_lance(table)
         sizing = await asyncio.to_thread(
             size_compaction, dataset, self._config.storage.compaction_target_bytes
         )
@@ -838,7 +848,8 @@ class Store:
         for fragment in dataset.get_fragments():
             if fragment.fragment_id not in oversized:
                 continue
-            deleted = 1 - fragment.count_rows() / fragment.physical_rows
+            live = await asyncio.to_thread(fragment.count_rows)
+            deleted = 1 - live / fragment.physical_rows
             if deleted <= MATERIALIZE_DELETIONS_THRESHOLD:
                 continue
             logger.info(
