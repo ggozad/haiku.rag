@@ -574,6 +574,39 @@ async def test_deletions_in_an_oversized_fragment_are_compacted_alone(temp_db_pa
         assert await store.documents_table.count_rows() == 12
 
 
+def _record_threads(monkeypatch, owner, name) -> list[threading.Thread]:
+    threads: list[threading.Thread] = []
+    original = getattr(owner, name)
+
+    def record(*args, **kwargs):
+        threads.append(threading.current_thread())
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(owner, name, record)
+    return threads
+
+
+async def test_vacuum_opens_datasets_off_the_event_loop(temp_db_path, monkeypatch):
+    async with Store(temp_db_path, config=_small_target_config(), create=True) as store:
+        await _add_each(store, [_doc(i, 200 * KB) for i in range(3)])
+        opened = _record_threads(monkeypatch, lance, "dataset")
+        await store.vacuum(retention_seconds=0)
+
+    assert opened and threading.main_thread() not in opened
+
+
+async def test_vacuum_counts_oversized_rows_off_the_event_loop(
+    temp_db_path, monkeypatch
+):
+    async with Store(temp_db_path, config=_small_target_config(), create=True) as store:
+        await store.documents_table.add([_doc(i, 5 * MB) for i in range(3)])
+        await store.documents_table.delete("id = 'd1'")
+        counted = _record_threads(monkeypatch, lance.LanceFragment, "count_rows")
+        await store.vacuum(retention_seconds=0)
+
+    assert counted and threading.main_thread() not in counted
+
+
 async def test_payload_compaction_runs_on_one_thread(temp_db_path, monkeypatch):
     """Every compaction of a payload table runs one task at a time."""
     calls: list[tuple[str, int | None]] = []

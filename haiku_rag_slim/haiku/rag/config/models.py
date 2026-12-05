@@ -861,6 +861,12 @@ class MaintenanceConfig(ConfigModel):
         description="Run at the latest this long after the first write since "
         "the last run, quiet or not.",
     )
+    concurrent_passes: int = Field(
+        default=4,
+        ge=1,
+        description="Databases maintained at once. Each pass's compaction "
+        "holds memory in proportion to storage.compaction_target_bytes.",
+    )
 
 
 class IngesterConfig(ConfigModel):

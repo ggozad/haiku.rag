@@ -202,3 +202,37 @@ async def test_removing_a_database_cancels_its_pass(tmp_path, monkeypatch):
     finally:
         task.cancel()
         await asyncio.gather(task, return_exceptions=True)
+
+
+async def test_serve_runs_at_most_concurrent_passes(tmp_path, monkeypatch):
+    started: list[str | None] = []
+
+    async def _maintain(client):
+        started.append(client.source)
+        await asyncio.Event().wait()
+
+    monkeypatch.setattr(maintenance, "maintain", _maintain)
+    config = _config(tmp_path)
+    config.ingester.maintenance.concurrent_passes = 2
+    for i in range(2):
+        name = f"other{i}"
+        (tmp_path / name).mkdir()
+        config.lancedb.databases[name] = str(tmp_path / f"{name}.lancedb")
+        config.ingester.databases[name] = IngestedDatabase(
+            sources=[
+                FSSourceConfig(
+                    type="fs", id=name, root=tmp_path / name, poll_interval_s=3600.0
+                )
+            ]
+        )
+    app = IngesterApp(config=config)
+    task = asyncio.create_task(app.serve(api=False))
+    try:
+        await _wait_until(lambda: len(started) == 2, serving=task)
+        # every database is due at start, and quiet_s has passed many times over
+        await asyncio.sleep(1.0)
+        assert len(started) == 2
+    finally:
+        task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await asyncio.wait_for(task, timeout=5.0)

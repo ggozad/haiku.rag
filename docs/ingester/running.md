@@ -172,11 +172,12 @@ ingester:
     enabled: true     # default false
     quiet_s: 300      # pass once the database has had no write for this long
     max_wait_s: 3600  # or this long after the first write since the last pass
+    concurrent_passes: 4  # databases maintained at once
 ```
 
 Vacuum keeps every existing index current: it adds rows written since the last vacuum to the full-text, scalar and vector indexes, and splits the vector index's partitions as the table grows, so a pass never retrains an index. See [Vector indexing](../configuration/storage.md#vector-indexing). The ingester's clients do not auto-vacuum while maintenance is enabled, whatever `storage.auto_vacuum` says. Other writers, `haiku-rag add-src` included, still do.
 
-`serve` makes every database due at start, and runs a pass `quiet_s` after its last write once none of its jobs is running, or `max_wait_s` after its first write since the last pass, whichever is sooner. A database under constant ingestion is still vacuumed every `max_wait_s`. A failed pass is logged and retried after `quiet_s`. `run-batch` and manifest replay run one pass over each database written during the run, after the queue drains and the hooks' ingester lifespans exit, and exit non-zero naming a database whose pass failed. Nothing runs on LanceDB Cloud.
+`serve` makes every database due at start, and runs a pass `quiet_s` after its last write once none of its jobs is running, or `max_wait_s` after its first write since the last pass, whichever is sooner. A database under constant ingestion is still vacuumed every `max_wait_s`. At most `concurrent_passes` databases are maintained at once, and a due database waits for a free slot on top of `quiet_s` and `max_wait_s`. Each pass's compaction holds memory in proportion to `storage.compaction_target_bytes`, so peak memory grows with `concurrent_passes`. A failed pass is logged and retried after `quiet_s`. `run-batch` and manifest replay run one pass over each database written during the run, after the queue drains and the hooks' ingester lifespans exit, and exit non-zero naming a database whose pass failed. Nothing runs on LanceDB Cloud.
 
 A pass holds the database's write lock while it vacuums and while it builds an index (see the build times under [Vector indexing](../configuration/storage.md#vector-indexing)). Shutdown, and a reload that removes the database, wait for a running vacuum step and cancel an index build. `/stats` reports each database's last pass under `maintenance_by_database`.
 

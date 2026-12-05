@@ -11,6 +11,7 @@ from haiku.rag.store.engine import (
     ConnectionMode,
     Store,
     kept_target,
+    open_lance,
     size_compaction,
 )
 from haiku.rag.store.schema import (
@@ -67,7 +68,7 @@ async def _rewrite_through_lance(store: Store) -> None:
     one row per fragment, and vacuum merges the rows that fit.
     """
     table = store.documents_table
-    dataset = await table.to_lance()
+    dataset = await open_lance(table)
     sizing = await asyncio.to_thread(
         size_compaction, dataset, store._config.storage.compaction_target_bytes
     )

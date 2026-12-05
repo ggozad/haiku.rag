@@ -59,7 +59,8 @@ class MaintenanceStatus:
 
 class DatabaseMaintenance:
     """Maintains one database the ingester writes, with its sources' claims
-    paused for the pass."""
+    paused for the pass. Databases sharing `slots` pass as many at a time as it
+    allows."""
 
     def __init__(
         self,
@@ -68,6 +69,7 @@ class DatabaseMaintenance:
         pool: "WorkerPool",
         source_ids: Collection[str],
         config: "MaintenanceConfig",
+        slots: asyncio.Semaphore,
     ):
         self.name = name
         self.status = MaintenanceStatus()
@@ -76,6 +78,7 @@ class DatabaseMaintenance:
         self._pool = pool
         self._source_ids = list(source_ids)
         self._config = config
+        self._slots = slots
 
     @property
     def due(self) -> bool:
@@ -84,9 +87,13 @@ class DatabaseMaintenance:
         return self._session.unmaintained_since is not None
 
     async def run_once(self) -> MaintenanceResult:
-        """Pause the database's claims, maintain it, resume. Jobs in flight run
-        on, and their writes wait for the pass. A failed pass leaves the
-        database due."""
+        """Take a slot, pause the database's claims, maintain it, resume. Jobs
+        in flight run on, and their writes wait for the pass. A failed pass
+        leaves the database due."""
+        async with self._slots:
+            return await self._pass()
+
+    async def _pass(self) -> MaintenanceResult:
         session = self._session
         since: float | None = None
         await self._pool.pause(self._source_ids)

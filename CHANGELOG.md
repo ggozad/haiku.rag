@@ -7,6 +7,11 @@
 - `processing.title_source`: `structure` (default) or `llm`, which titles every document with `title_model`.
 - `haiku-rag rebuild --retitle` (`RebuildMode.RETITLE`) regenerates every document's title, replacing titles set by hand.
 - `ingester.queue.pool_size`, `max_overflow` and `pool_timeout` size a database server queue's connection pool.
+- `ingester.maintenance.concurrent_passes` (default 4) bounds the databases maintained at once.
+
+### Fixed
+
+- Ingester maintenance and the 0.114.0 migration open lance datasets on object storage off the event loop. A pass no longer stalls the ingester's API and queue connections.
 
 ## [0.114.1] - 2026-12-02
 
