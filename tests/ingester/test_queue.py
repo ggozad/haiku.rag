@@ -370,6 +370,67 @@ async def test_enqueue_creates_queued_job(jobs):
     assert job.enqueued_at.tzinfo is not None
 
 
+async def test_enqueue_many_inserts_each_item_and_skips_a_live_uri(jobs):
+    live = await jobs.enqueue("s", "b", JobOp.UPSERT, revision="old")
+    assert live is not None
+
+    inserted = await jobs.enqueue_many(
+        "s",
+        JobOp.UPSERT,
+        [("a", "r1"), ("b", "r2"), ("c", None)],
+        max_attempts=7,
+        extra={"key": "value"},
+    )
+
+    assert inserted == 2
+    by_uri = {job.uri: job for job in await jobs.live_jobs(["s"])}
+    assert set(by_uri) == {"a", "b", "c"}
+    assert by_uri["b"].id == live.id and by_uri["b"].revision == "old"
+    assert by_uri["a"].revision == "r1" and by_uri["c"].revision is None
+    for uri in ("a", "c"):
+        job = by_uri[uri]
+        assert job.op is JobOp.UPSERT
+        assert job.status is JobStatus.QUEUED
+        assert job.max_attempts == 7
+        assert job.extra == {"key": "value"}
+
+
+async def test_enqueue_many_skips_a_stalled_revision_and_takes_a_new_one(jobs):
+    await jobs.enqueue("s", "a", JobOp.UPSERT, revision="r1")
+    claimed = await jobs.claim_next("w1")
+    assert claimed is not None
+    assert await jobs.mark_dead(claimed.id, "stalled", "w1", conversion_stalled=True)
+
+    assert await jobs.enqueue_many("s", JobOp.UPSERT, [("a", "r1")]) == 0
+    assert await jobs.enqueue_many("s", JobOp.UPSERT, [("a", "r2")]) == 1
+
+
+async def test_enqueue_many_jobs_are_claimed_in_item_order(jobs):
+    uris = [f"u{i:02}" for i in range(20)]
+    await jobs.enqueue_many("s", JobOp.UPSERT, [(uri, None) for uri in uris])
+
+    claimed = [await jobs.claim_next("w1") for _ in uris]
+
+    assert [job.uri for job in claimed if job is not None] == uris
+
+
+async def test_enqueue_many_of_nothing_inserts_nothing(jobs):
+    assert await jobs.enqueue_many("s", JobOp.DELETE, []) == 0
+    assert await jobs.list_jobs(source_id="s") == []
+
+
+async def test_enqueue_many_wakes_a_waiting_worker(jobs):
+    async def wait_for_a_job():
+        async with jobs.job_available:
+            await jobs.job_available.wait()
+
+    waiter = asyncio.create_task(wait_for_a_job())
+    await asyncio.sleep(0)
+    assert await jobs.enqueue_many("s", JobOp.UPSERT, [("a", None)]) == 1
+    async with asyncio.timeout(5):
+        await waiter
+
+
 async def test_enqueue_returns_none_on_live_conflict(jobs):
     first = await jobs.enqueue("s", "u", JobOp.UPSERT)
     second = await jobs.enqueue("s", "u", JobOp.UPSERT)
@@ -1392,6 +1453,21 @@ async def test_sync_state_revision_snapshot_excludes_null_revision_rows(sync):
     assert await sync.list_known_uris("s") == {"u"}
 
 
+async def test_known_revisions_maps_each_known_uri_of_the_source_to_its_revision(
+    engine, sync
+):
+    await sync.upsert("s", "revisioned", revision="v1")
+    await sync.upsert("s", "unrevisioned")
+    await sync.upsert("other-source", "x", revision="v9")
+    await SyncStateRepo(engine, namespace="elsewhere").upsert("s", "y", revision="v8")
+
+    assert await sync.known_revisions("s") == {
+        "revisioned": "v1",
+        "unrevisioned": None,
+    }
+    assert await sync.known_revisions("none") == {}
+
+
 async def test_sync_state_upsert_preserves_revision_when_none(sync):
     """upsert(revision=None) leaves an existing revision in place."""
     await sync.upsert("s", "u", revision="v1", content_hash="hash-v1")
@@ -1460,6 +1536,68 @@ async def test_sync_state_batch_upsert_preserves_revision_when_none(sync):
     assert row is not None
     assert row.revision == "keep"
     assert row.content_hash == "keep-hash"
+
+
+async def test_sync_state_batch_upsert_writes_500_rows_per_statement(engine, sync):
+    inserts: list[str] = []
+
+    def record(conn, cursor, statement, *args):
+        if statement.lstrip().upper().startswith("INSERT"):
+            inserts.append(statement)
+
+    event.listen(engine.sync_engine, "before_cursor_execute", record)
+    try:
+        await sync.batch_upsert(
+            [SyncRow("s", f"u{i}", None, None, False) for i in range(1001)]
+        )
+    finally:
+        event.remove(engine.sync_engine, "before_cursor_execute", record)
+
+    assert len(inserts) == 3
+    assert len(await sync.list_known_uris("s")) == 1001
+
+
+async def test_sync_state_batch_upsert_keeps_stored_state_beside_new_rows(sync):
+    await sync.upsert("s", "kept", revision="r1", content_hash="h1", ingested=True)
+    before = await sync.get_row("s", "kept")
+    assert before is not None and before.last_ingested_at is not None
+
+    await sync.batch_upsert(
+        [
+            SyncRow("s", "kept", None, None, False),
+            SyncRow("s", "new", None, None, False),
+            SyncRow("s", "new", None, None, False),
+        ]
+    )
+
+    after = await sync.get_row("s", "kept")
+    assert after is not None
+    assert (after.revision, after.content_hash) == ("r1", "h1")
+    assert after.last_ingested_at == before.last_ingested_at
+    assert after.last_seen_at >= before.last_seen_at
+    assert await sync.list_known_uris("s") == {"kept", "new"}
+
+
+async def test_sync_state_batch_upsert_merges_a_repeated_uri_as_sequential_upserts(
+    sync,
+):
+    await sync.batch_upsert(
+        [
+            SyncRow("s", "ingested", "r1", "h1", True),
+            SyncRow("s", "ingested", None, None, False),
+            SyncRow("s", "revised", "r1", None, False),
+            SyncRow("s", "revised", "r2", "h2", False),
+        ]
+    )
+
+    ingested = await sync.get_row("s", "ingested")
+    assert ingested is not None
+    assert (ingested.revision, ingested.content_hash) == ("r1", "h1")
+    assert ingested.last_ingested_at is not None
+    revised = await sync.get_row("s", "revised")
+    assert revised is not None
+    assert (revised.revision, revised.content_hash) == ("r2", "h2")
+    assert revised.last_ingested_at is None
 
 
 async def test_sync_state_batch_upsert_empty_is_noop(sync):

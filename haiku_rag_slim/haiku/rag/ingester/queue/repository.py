@@ -1,7 +1,7 @@
 import asyncio
 import json
 import uuid
-from collections.abc import Collection, Iterable, Mapping
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from datetime import UTC, datetime, timedelta
 
 import sqlalchemy as sa
@@ -25,6 +25,9 @@ from haiku.rag.ingester.queue.models import (
 # and a rebuilt database can invalidate a whole corpus in one call.
 INVALIDATE_BATCH = 500
 
+# Rows per sync_state upsert, for the same bind-parameter caps.
+UPSERT_BATCH = 500
+
 
 def _utcnow_iso() -> str:
     return datetime.now(UTC).isoformat()
@@ -39,6 +42,28 @@ def _insert(table: sa.Table, dialect: str):
     if dialect == "postgresql":
         return postgresql.insert(table)
     return sqlite_dialect.insert(table)
+
+
+def _merge_repeated(rows: Iterable[SyncRow]) -> dict[tuple[str, str], SyncRow]:
+    """One row per (source_id, uri), merged by the upsert's conflict rule: a
+    later None keeps an earlier revision or content hash, and any ingested row
+    stamps the merge."""
+    merged: dict[tuple[str, str], SyncRow] = {}
+    for row in rows:
+        key = (row.source_id, row.uri)
+        earlier = merged.get(key)
+        if earlier is not None:
+            row = SyncRow(
+                row.source_id,
+                row.uri,
+                row.revision if row.revision is not None else earlier.revision,
+                row.content_hash
+                if row.content_hash is not None
+                else earlier.content_hash,
+                row.ingested or earlier.ingested,
+            )
+        merged[key] = row
+    return merged
 
 
 def _requeued() -> dict:
@@ -168,6 +193,55 @@ class JobRepo:
             async with self.job_available:
                 self.job_available.notify_all()
         return _row_to_job(row) if row else None
+
+    async def enqueue_many(
+        self,
+        source_id: str,
+        op: JobOp,
+        items: Sequence[tuple[str, str | None]],
+        *,
+        max_attempts: int = 5,
+        extra: dict | None = None,
+    ) -> int:
+        """Enqueue a job per `(uri, revision)` item in one insert. Skips the
+        items `enqueue` would return None for. Returns how many it inserted."""
+        if not items:
+            return 0
+        now = datetime.now(UTC)
+        extra_json = json.dumps(extra) if extra is not None else None
+        stmt = (
+            _insert(jobs, self._dialect)
+            .values(
+                [
+                    {
+                        "id": str(uuid.uuid4()),
+                        "namespace": self._namespace,
+                        "source_id": source_id,
+                        "uri": uri,
+                        "op": op.value,
+                        "content_hash": None,
+                        "revision": revision,
+                        "status": "queued",
+                        "attempts": 0,
+                        "max_attempts": max_attempts,
+                        "last_error": None,
+                        "extra": extra_json,
+                        "enqueued_at": now.isoformat(),
+                        # Each row a microsecond after the last: claims follow item order.
+                        "scheduled_at": (now + timedelta(microseconds=i)).isoformat(),
+                    }
+                    for i, (uri, revision) in enumerate(items)
+                ]
+            )
+            .on_conflict_do_nothing()
+            .returning(jobs.c.id)
+        )
+        async with self._engine.begin() as conn:
+            inserted = len((await conn.execute(stmt)).all())
+        if inserted:
+            async with self.job_available:
+                self.job_available.notify_all()
+        return inserted
 
     def _ready(
         self, now: str, source_ids: Collection[str] | None
@@ -824,6 +898,17 @@ class SyncStateRepo:
         self._namespace = namespace
         self._owned = sync_state.c.namespace == namespace
 
+    async def known_revisions(self, source_id: str) -> dict[str, str | None]:
+        """Every URI the source has produced, with its stored revision or None.
+        One read gives a sweep both `list_known_uris` and
+        `get_revision_snapshot`."""
+        query = sa.select(sync_state.c.uri, sync_state.c.revision).where(
+            self._owned, sync_state.c.source_id == source_id
+        )
+        async with self._engine.connect() as conn:
+            rows = (await conn.execute(query)).all()
+        return {uri: revision for uri, revision in rows}
+
     async def get_revision_snapshot(self, source_id: str) -> dict[str, str]:
         """uri -> revision map for URIs that have a stored revision. Sources
         compare current revision against this map to decide UPSERT vs
@@ -861,23 +946,21 @@ class SyncStateRepo:
             row = (await conn.execute(query)).mappings().one_or_none()
         return _row_to_sync_state(row) if row else None
 
-    def _upsert_stmt(
-        self,
-        source_id: str,
-        uri: str,
-        revision: str | None,
-        content_hash: str | None,
-        last_seen_at: str,
-        last_ingested_at: str | None,
-    ):
+    def _upsert_stmt(self, rows: Sequence[SyncRow], now: str):
+        """One insert-or-update of `rows`, each (source_id, uri) at most once."""
         ins = _insert(sync_state, self._dialect).values(
-            namespace=self._namespace,
-            source_id=source_id,
-            uri=uri,
-            revision=revision,
-            content_hash=content_hash,
-            last_seen_at=last_seen_at,
-            last_ingested_at=last_ingested_at,
+            [
+                {
+                    "namespace": self._namespace,
+                    "source_id": row.source_id,
+                    "uri": row.uri,
+                    "revision": row.revision,
+                    "content_hash": row.content_hash,
+                    "last_seen_at": now,
+                    "last_ingested_at": now if row.ingested else None,
+                }
+                for row in rows
+            ]
         )
         excluded = ins.excluded
         return ins.on_conflict_do_update(
@@ -911,29 +994,24 @@ class SyncStateRepo:
         last_ingested_at; otherwise only last_seen_at is bumped.
         `revision=None` and `content_hash=None` leave any existing values
         untouched."""
-        now = _utcnow_iso()
         stmt = self._upsert_stmt(
-            source_id, uri, revision, content_hash, now, now if ingested else None
+            [SyncRow(source_id, uri, revision, content_hash, ingested)],
+            _utcnow_iso(),
         )
         async with self._engine.begin() as conn:
             await conn.execute(stmt)
 
     async def batch_upsert(self, rows: list[SyncRow]) -> None:
-        """Batch insert-or-update sync_state rows in a single transaction."""
-        if not rows:
+        """Insert-or-update sync_state rows in one transaction, one statement
+        per `UPSERT_BATCH` rows, as if each row were upserted in order."""
+        unique = list(_merge_repeated(rows).values())
+        if not unique:
             return
         now = _utcnow_iso()
         async with self._engine.begin() as conn:
-            for source_id, uri, revision, content_hash, ingested in rows:
-                stmt = self._upsert_stmt(
-                    source_id,
-                    uri,
-                    revision,
-                    content_hash,
-                    now,
-                    now if ingested else None,
-                )
-                await conn.execute(stmt)
+            for start in range(0, len(unique), UPSERT_BATCH):
+                batch = unique[start : start + UPSERT_BATCH]
+                await conn.execute(self._upsert_stmt(batch, now))
 
     async def file_counts(self, source_ids: Collection[str]) -> dict[str, FileCounts]:
         """Each source's files by state: a live job, a failure not ingested
@@ -1051,7 +1129,9 @@ class SyncStateRepo:
         delete = sa.delete(sync_state).where(
             self._owned, sync_state.c.source_id == source_id, sync_state.c.uri == uri
         )
-        insert = self._upsert_stmt(source_id, uri, revision, None, _utcnow_iso(), None)
+        insert = self._upsert_stmt(
+            [SyncRow(source_id, uri, revision, None, False)], _utcnow_iso()
+        )
         async with self._engine.begin() as conn:
             await conn.execute(delete)
             await conn.execute(insert)

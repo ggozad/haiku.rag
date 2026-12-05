@@ -8,6 +8,10 @@
 - `haiku-rag rebuild --retitle` (`RebuildMode.RETITLE`) regenerates every document's title, replacing titles set by hand.
 - `ingester.queue.pool_size`, `max_overflow` and `pool_timeout` size a database server queue's connection pool.
 
+### Changed
+
+- An ingester sweep writes its jobs and `sync_state` rows in batches of 500, one statement per batch.
+
 ## [0.114.1] - 2026-12-02
 
 ### Added
