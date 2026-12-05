@@ -955,14 +955,15 @@ async def test_reaper_logs_when_it_resets_a_stale_claim(
         )
         await conn.commit()
 
+        # the reaper logs after its update commits, so wait for the log
         with caplog.at_level("INFO", logger="haiku.rag.ingester.workers.pool"):
             for _ in range(40):
-                refreshed = await jobs.get_job(job.id)
-                if refreshed is not None and refreshed.status is JobStatus.QUEUED:
+                if "Reaper reset" in caplog.text:
                     break
                 await asyncio.sleep(0.05)
-        assert refreshed is not None and refreshed.status is JobStatus.QUEUED
         assert "Reaper reset" in caplog.text
+        refreshed = await jobs.get_job(job.id)
+        assert refreshed is not None and refreshed.status is JobStatus.QUEUED
     finally:
         await pool.stop()
 
