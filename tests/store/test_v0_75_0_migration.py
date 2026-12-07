@@ -63,8 +63,6 @@ async def test_adds_missing_indexes_idempotently_and_keeps_rows_and_indexes(
         }
         assert await _indexed(store.document_items_table) == {
             "document_id": "BTree",
-            "position": "BTree",
-            "self_ref": "BTree",
             "label": "Bitmap",
         }
         assert "title" in await _indexed(store.document_meta_table)

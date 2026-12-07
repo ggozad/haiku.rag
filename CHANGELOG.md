@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- `expand_context` and the grouped `document_items` reads select rows through the `document_id` index. Their cost no longer grows with the size of the table.
+
+### Changed
+
+- `document_items` carries no `position` or `self_ref` index. Needs `haiku-rag migrate`, which drops them.
+
 ## [0.115.0] - 2026-12-06
 
 ### Added

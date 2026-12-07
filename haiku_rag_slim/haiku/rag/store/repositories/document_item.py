@@ -1,5 +1,5 @@
 import json
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 
 from haiku.rag.store.engine import Store
 from haiku.rag.store.models.document_item import DocumentItem
@@ -150,7 +150,7 @@ class DocumentItemRepository:
         rows = await (
             self.store.document_items_table.query()
             .select(_METADATA_COLUMNS)
-            .where(" OR ".join(clauses))
+            .where(self._within_documents(ranges_by_document, clauses))
             .to_list()
         )
         grouped: dict[str, list[DocumentItem]] = {}
@@ -268,7 +268,8 @@ class DocumentItemRepository:
     def _per_document_predicate(
         refs_by_document: "Mapping[str, Sequence[str | int]]", column: str
     ) -> str | None:
-        """`(document_id = 'a' AND col IN (...)) OR (document_id = 'b' AND ...)`.
+        """`(document_id = 'a' AND col IN (...)) OR (document_id = 'b' AND ...)`,
+        within those documents.
 
         Per-document rather than `col IN (union)`: self_ref and position values
         repeat across documents, so a union predicate would return other
@@ -276,16 +277,30 @@ class DocumentItemRepository:
         for. Returns None when nothing is asked for.
         """
         clauses = []
+        document_ids = []
         for document_id, refs in refs_by_document.items():
             if not refs:
                 continue
+            document_ids.append(document_id)
             safe_id = escape_sql_string(document_id)
             values = ", ".join(
                 str(r) if isinstance(r, int) else f"'{escape_sql_string(r)}'"
                 for r in refs
             )
             clauses.append(f"(document_id = '{safe_id}' AND {column} IN ({values}))")
-        return " OR ".join(clauses) if clauses else None
+        if not clauses:
+            return None
+        return DocumentItemRepository._within_documents(document_ids, clauses)
+
+    @staticmethod
+    def _within_documents(document_ids: Iterable[str], clauses: list[str]) -> str:
+        """`document_id IN (...) AND (clause OR ...)`.
+
+        lance selects rows through an index only for a top-level conjunct, and
+        a disjunction of per-document clauses alone scans the table.
+        """
+        ids = ", ".join(f"'{escape_sql_string(i)}'" for i in document_ids)
+        return f"document_id IN ({ids}) AND ({' OR '.join(clauses)})"
 
     async def get_pictures_grouped(
         self,

@@ -187,8 +187,6 @@ def index_specs(
         case "document_items":
             return [
                 ("document_id", BTree()),
-                ("position", BTree()),
-                ("self_ref", BTree()),
                 ("label", Bitmap()),
             ]
         case _:

@@ -1,5 +1,8 @@
+import re
+
 import lancedb
 import pytest
+from lancedb.query import AsyncStandardQuery
 
 from haiku.rag.store.engine import Store
 from haiku.rag.store.models import DocumentItem
@@ -188,3 +191,41 @@ async def test_pictures_grouped_omits_text_unless_asked(temp_db_path, item_queri
         assert item_queries["n"] == 1
         assert blobs == {"doc-a": {"#/pictures/0": b"bytes-doc-a"}}
         assert texts == {}
+
+
+async def test_grouped_reads_select_rows_through_the_document_index(
+    temp_db_path, monkeypatch
+):
+    """Every grouped read uses the `document_id` index, and beside it only
+    the `label` index."""
+    predicates: list[str] = []
+    where = AsyncStandardQuery.where
+
+    def recorded(self, predicate):
+        predicates.append(predicate)
+        return where(self, predicate)
+
+    async with Store(temp_db_path, create=True) as store:
+        repo = DocumentItemRepository(store)
+        await _seed(repo, "doc-a")
+        await _seed(repo, "doc-b")
+        await store.rebuild_indexes()
+        monkeypatch.setattr(AsyncStandardQuery, "where", recorded)
+
+        refs = {"doc-a": ["#/texts/1"], "doc-b": ["#/texts/1"]}
+        assert await repo.get_items_in_ranges({"doc-a": (0, 1), "doc-b": (1, 1)})
+        assert await repo.resolve_refs_grouped(refs)
+        blobs, _ = await repo.get_pictures_grouped({"doc-a": ["#/pictures/0"]})
+        assert blobs
+        assert await repo.get_caption_picture_refs_grouped(refs)
+
+        assert len(predicates) == 5
+        for predicate in tuple(predicates):
+            plan = await (
+                store.document_items_table.query().where(predicate).explain_plan(True)
+            )
+            lookup = re.search(r"ScalarIndexQuery: query=(.*)", plan)
+            assert lookup, plan
+            used = set(re.findall(r"@(\w+)_idx", lookup.group(1)))
+            assert "document_id" in used
+            assert used <= {"document_id", "label"}
