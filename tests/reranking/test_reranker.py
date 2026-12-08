@@ -543,10 +543,11 @@ def test_cross_encoder_loads_model_kwargs_dtype():
 
 @pytest.mark.integration
 async def test_cross_encoder_separates_saturated_scores():
-    """`mxbai-rerank-base-v2` ships a Sigmoid it evaluates in bf16, where every
-    strongly-relevant candidate rounds to exactly 1.0. Squashing the logits
-    ourselves keeps them apart."""
+    """Candidates with different logits get different scores. The Sigmoid of
+    `mxbai-rerank-base-v2` runs in bf16 and rounds every one of them to 1.0."""
     try:
+        import torch
+
         from haiku.rag.reranking.cross_encoder import CrossEncoderReranker
 
         saturating = [
@@ -563,13 +564,17 @@ async def test_cross_encoder_separates_saturated_scores():
             )
         ]
 
+        query = "Who wrote 'To Kill a Mockingbird'?"
         reranker = CrossEncoderReranker("mixedbread-ai/mxbai-rerank-base-v2")
-        reranked = await reranker.rerank(
-            "Who wrote 'To Kill a Mockingbird'?", saturating, top_n=len(saturating)
+        reranked = await reranker.rerank(query, saturating, top_n=len(saturating))
+        logits = reranker._reranker.predict(
+            [(query, scored_text(chunk)) for chunk in saturating],
+            activation_fn=torch.nn.Identity(),
         )
 
         scores = [score for chunk, score in reranked]
-        assert len(set(scores)) == len(scores)
+        assert len(set(logits.tolist())) > 1
+        assert len(set(scores)) == len(set(logits.tolist()))
         assert all(0.0 < score < 1.0 for score in scores)
     except ImportError:
         pytest.skip("sentence-transformers not installed")
