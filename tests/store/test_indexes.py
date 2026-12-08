@@ -14,7 +14,7 @@ EXPECTED_INDEXED_COLUMNS = {
     "documents": {"id"},
     "document_meta": {"id", "uri"},
     "chunks": {"id", "document_id"},
-    "document_items": {"document_id", "position", "self_ref", "label"},
+    "document_items": {"document_id", "label"},
 }
 
 # content_fts joins the set once the table holds rows to index.
@@ -437,7 +437,7 @@ async def test_store_rebuild_indexes_covers_every_table(temp_db_path):
             "documents": ["id"],
             "document_meta": ["id", "uri"],
             "chunks": ["content_fts", "id", "document_id"],
-            "document_items": ["document_id", "position", "self_ref", "label"],
+            "document_items": ["document_id", "label"],
             "settings": [],
         }
 
