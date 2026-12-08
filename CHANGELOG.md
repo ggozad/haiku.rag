@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.116.0] - 2026-12-08
+
 ### Fixed
 
 - `expand_context` and the grouped `document_items` reads select rows through the `document_id` index. Their cost no longer grows with the size of the table.
@@ -3450,7 +3452,8 @@ Existing documents without DoclingDocument data will work but won't have provena
 
 - Initial version tracking
 
-[Unreleased]: https://github.com/ggozad/haiku.rag/compare/0.115.0...HEAD
+[Unreleased]: https://github.com/ggozad/haiku.rag/compare/0.116.0...HEAD
+[0.116.0]: https://github.com/ggozad/haiku.rag/compare/0.115.0...0.116.0
 [0.115.0]: https://github.com/ggozad/haiku.rag/compare/0.114.1...0.115.0
 [0.114.1]: https://github.com/ggozad/haiku.rag/compare/0.114.0...0.114.1
 [0.114.0]: https://github.com/ggozad/haiku.rag/compare/0.113.2...0.114.0
