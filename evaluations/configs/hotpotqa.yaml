@@ -26,7 +26,7 @@ evaluations:
   judge_max_concurrency: 4
   judge:
     provider: openai
-    name: Inferact/Qwen3.8-27B-NVFP4
+    name: Qwen/Qwen4-35B-A3B-FP8
     base_url: http://vllm:11439/v1
     temperature: 0.6
     max_tokens: 16384

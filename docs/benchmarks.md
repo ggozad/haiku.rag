@@ -241,7 +241,7 @@ EnterpriseRAG-Bench reports Recall@10 instead of MAP. MTRAG also reports Recall@
 
 ### QA accuracy
 
-A `pydantic-evals` LLM judge decides whether each answer is correct, and accuracy is the fraction judged correct. The default judge is `ollama:qwen3.8`, pinned so that changing the capability model does not change the judge. `evaluations.judge` in `haiku.rag.yaml` overrides it, including any OpenAI-compatible endpoint.
+A `pydantic-evals` LLM judge decides whether each answer is correct, and accuracy is the fraction judged correct. The default judge is `ollama:qwen4`, pinned so that changing the capability model does not change the judge. `evaluations.judge` in `haiku.rag.yaml` overrides it, including any OpenAI-compatible endpoint.
 
 A dataset with its own deterministic evaluator is scored by it, and no judge runs. T²-RAGBench is the only one, with `NumberMatchEvaluator`.
 
@@ -301,7 +301,7 @@ evaluations:
   judge_max_concurrency: 4   # judge calls in flight per run
   judge:
     provider: openai
-    name: Inferact/Qwen3.8-27B-NVFP4
+    name: Qwen/Qwen4-35B-A3B-FP8
     base_url: http://localhost:8000/v1   # optional, for OpenAI-compatible servers
     temperature: 0.6
     max_tokens: 16384
@@ -310,7 +310,7 @@ evaluations:
       top_k: 20
       min_p: 0
       chat_template_kwargs:
-        reasoning_effort: low   # qwen3.8: low | medium | xhigh (default)
+        reasoning_effort: low   # qwen4: none | low | high
 ```
 
 A case sends all its judge calls at once, one of them per answer fact on EnterpriseRAG-Bench. `judge_max_concurrency` queues them in the run instead of at the server. It changes no verdict and is left out of `config_hash`.

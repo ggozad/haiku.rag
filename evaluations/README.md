@@ -82,7 +82,7 @@ QA cases run one at a time, so a run's length is the number of cases times the m
 
 ### Models
 
-The capability runs on `qa.model` and the judge on `evaluations.judge`, both from the config. Without `evaluations.judge`, the judge is `ollama:qwen3.8`. Every reference config of a judged dataset carries the same judge block, and `evaluations/tests/test_reference_configs.py` keeps it identical across them. The reference configs name vLLM endpoints at `http://vllm:<port>`. Point their `base_url`s at your own OpenAI-compatible servers.
+The capability runs on `qa.model` and the judge on `evaluations.judge`, both from the config. Without `evaluations.judge`, the judge is `ollama:qwen4`. Every reference config of a judged dataset carries the same judge block, and `evaluations/tests/test_reference_configs.py` keeps it identical across them. The reference configs name vLLM endpoints at `http://vllm:<port>`. Point their `base_url`s at your own OpenAI-compatible servers.
 
 A case sends all its judge calls at once: the verdict, the refusal check and one call per answer fact. `evaluations.judge_max_concurrency` caps how many one run has in flight, and the reference configs set it to 4. It changes no verdict, so `config_hash` leaves it out and the metadata records it as `judge_max_concurrency`.
 

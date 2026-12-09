@@ -15,6 +15,9 @@
 ### Changed
 
 - The RAG capability's instructions (`rag.md`) make `search → cite → answer` the default and name the uses of `execute_code`. They ask for the user's question as the first search, a reworded search after a miss, and `cite` in a response without answer text. The `search` tool's `query` parameter carries a description.
+- The reference evaluation configs judge with `Qwen/Qwen4-35B-A3B-FP8`, replacing `Inferact/Qwen3.8-27B-NVFP4`.
+- `qa.model` in the `enterprise_rag`, `frames` and `orb_multimodal_nemotron` reference configs is `Qwen/Qwen4-35B-A3B-FP8` at `reasoning_effort: high`, temperature 1.0, `max_tokens` 32768.
+- The default evaluation judge is `ollama:qwen4`, replacing `ollama:qwen3.8`.
 
 ## [0.116.0] - 2026-12-08
 

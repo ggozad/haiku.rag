@@ -17,10 +17,10 @@ from haiku.rag.config.models import ModelConfig
 # forbid greedy decoding. Only the keys ollama honours are set: it silently
 # ignores `top_k`, `min_p` and `chat_template_kwargs`. The vLLM reference
 # configs under `evaluations/configs/` carry those too, plus
-# `reasoning_effort`, which qwen3.8 reads from `chat_template_kwargs`.
+# `reasoning_effort`, which qwen4 reads from `chat_template_kwargs`.
 DEFAULT_JUDGE_MODEL = ModelConfig(
     provider="ollama",
-    name="qwen3.8",
+    name="qwen4",
     temperature=0.6,
     max_tokens=16384,
     extra_body={"top_p": 0.95},
