@@ -115,12 +115,12 @@ While the run is in progress, rows are appended to `<name>.<run id>.partial.json
 
 `--resume FILE` reruns the cases of `FILE` that were aborted or got no verdict and keeps the rest, then writes a new result file holding every case. Each row keeps the trace id and run id of the run that produced it. Pass the same dataset, config, `--limit` and `--filter-ids` as the interrupted run. The run refuses to start when:
 
-- any run whose rows `FILE` holds differs from this one in code revision, config hash, database fingerprint, dataset, filter or pairing key, or ran with uncommitted changes
+- any run whose rows `FILE` holds differs from this one in code revision, config hash, database fingerprint (every database `lancedb.databases` places, by name, at its tag; a remote database records its URI only, so its contents are not compared), dataset, filter, pairing key or rejudged file, or ran with uncommitted changes
 - the checkout has uncommitted changes
 - a row of `FILE` falls outside this run's cases, or every case already has a verdict
 - `FILE` has rows without a run id, or a run's `.run.json` is missing
 
-Live MTRAG runs cannot resume.
+The run copies the `.run.json` of every kept run into its results directory and prints the pass count over the whole resumed file. Live MTRAG runs cannot resume.
 
 ### Judging stored answers again
 

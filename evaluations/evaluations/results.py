@@ -1,5 +1,6 @@
 import json
 import re
+import shutil
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -189,6 +190,15 @@ def run_metadata_path(directory: Path, run_id: str) -> Path:
     return directory / f"{run_id}.run.json"
 
 
+def copy_run_metadata(source: Path, directory: Path, run_ids: set[str]) -> None:
+    """Copies each run's metadata file beside the rows it keeps."""
+    directory.mkdir(parents=True, exist_ok=True)
+    for run_id in run_ids:
+        target = run_metadata_path(directory, run_id)
+        if not target.exists():
+            shutil.copyfile(run_metadata_path(source, run_id), target)
+
+
 def write_run_metadata(directory: Path, run_id: str, metadata: dict[str, Any]) -> None:
     directory.mkdir(parents=True, exist_ok=True)
     with run_metadata_path(directory, run_id).open("x") as out:
@@ -210,6 +220,8 @@ RUN_IDENTITY = (
     "db_embedder_dim",
     "db_version",
     "db_written_at",
+    "db_fingerprints",
+    "rejudged_from",
 )
 
 

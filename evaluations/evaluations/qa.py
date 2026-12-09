@@ -37,11 +37,14 @@ from evaluations.evaluators.answer_equivalence import (
 from evaluations.experiment import (
     DEFAULT_JUDGE_MODEL,
     build_experiment_metadata,
+    configured_fingerprints,
     corpus_fingerprint,
 )
 from evaluations.results import (
     case_writer,
+    copy_run_metadata,
     new_run_id,
+    read_results,
     resume_rows,
     write_results,
     write_run_metadata,
@@ -304,6 +307,8 @@ async def _prepare_qa_run(
         else spec.db_path(db_path)
     )
     experiment_metadata.update(await corpus_fingerprint(db, config))
+    if db is None and config.lancedb.databases:
+        experiment_metadata["db_fingerprints"] = await configured_fingerprints(config)
 
     return _QARun(
         cases=cases,
@@ -376,6 +381,10 @@ async def run_qa_benchmark(
     kept = [] if resume is None else resume_rows(resume, run.experiment_metadata)
     if resume is not None:
         cases = _cases_to_rerun(cases, kept, spec.pair_key)
+        if results_dir is not None:
+            copy_run_metadata(
+                resume.parent, results_dir, {row["run_id"] for row in kept}
+            )
         console.print(f"Resuming {resume}: {len(kept)} kept, {len(cases)} to rerun")
     # pydantic-evals passes each case's own inputs object to the task.
     row_of: dict[int, dict[str, Any]] = {}
@@ -525,6 +534,10 @@ async def run_qa_benchmark(
             kept=kept,
         )
         console.print(f"Per-case results: {results_path}", style="dim", soft_wrap=True)
+        if resume is not None:
+            outcomes = read_results(results_path)
+            passed = sum(outcome.passed is True for outcome in outcomes)
+            console.print(f"Resumed file: {passed} of {len(outcomes)} cases passed")
 
     total_processed = len(report.cases)
     failures = report.failures
@@ -546,7 +559,8 @@ async def run_qa_benchmark(
         scoring = "answer_equivalent"
     accuracy = passing_cases / total_processed if total_processed > 0 else 0
 
-    console.print("\n=== QA Benchmark Results ===", style="bold cyan")
+    scope = "" if resume is None else " (rerun cases only)"
+    console.print(f"\n=== QA Benchmark Results{scope} ===", style="bold cyan")
     console.print(f"Scoring: {scoring}")
     console.print(f"Total questions: {total_processed}")
     console.print(f"Correct answers: {passing_cases}")

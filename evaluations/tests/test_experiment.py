@@ -263,3 +263,70 @@ class TestPopulationKeepsTheConfigHash:
         await populate_db(spec, config, db_path=tmp_path / "empty.lancedb")
 
         assert config_hash(config) == before
+
+
+class TestConfiguredFingerprints:
+    async def test_fingerprints_every_configured_database_by_name(
+        self, tmp_path: Path
+    ) -> None:
+        from evaluations.experiment import configured_fingerprints
+        from haiku.rag.client import HaikuRAG
+        from haiku.rag.config.models import DatabaseEntry
+
+        async with HaikuRAG(tmp_path / "a.lancedb", create=True):
+            pass
+        config = AppConfig()
+        config.lancedb.databases = {
+            "a": str(tmp_path / "a.lancedb"),
+            "b": DatabaseEntry(location="s3://bucket/b.lancedb", tag="v1"),
+        }
+        fingerprints = await configured_fingerprints(config)
+
+        assert list(fingerprints) == ["a", "b"]
+        assert fingerprints["a"]["db_documents"] == 0
+        assert fingerprints["a"]["db_tag"] is None
+        assert fingerprints["b"]["db_path"] == "s3://bucket/b.lancedb"
+        assert fingerprints["b"]["db_documents"] is None
+        assert fingerprints["b"]["db_tag"] == "v1"
+
+    async def test_a_qa_run_over_configured_databases_records_them(
+        self, tmp_path: Path
+    ) -> None:
+        from evaluations.qa import _prepare_qa_run
+        from haiku.rag.client import HaikuRAG
+        from tests.specs import stub_spec
+
+        async with HaikuRAG(tmp_path / "a.lancedb", create=True):
+            pass
+        config = AppConfig()
+        config.lancedb.databases = {"a": str(tmp_path / "a.lancedb")}
+        run = await _prepare_qa_run(
+            stub_spec(), config, None, None, None, None, None, None
+        )
+        assert run.experiment_metadata["db_fingerprints"]["a"]["db_documents"] == 0
+
+    async def test_a_tagged_database_is_fingerprinted_at_its_tag(
+        self, tmp_path: Path
+    ) -> None:
+        from docling_core.types.doc.document import DoclingDocument
+
+        from evaluations.experiment import configured_fingerprints
+        from haiku.rag.client import HaikuRAG
+        from haiku.rag.config.models import DatabaseEntry
+        from haiku.rag.store.models import Chunk
+
+        config = AppConfig()
+        dim = config.embeddings.model.vector_dim
+        path = tmp_path / "a.lancedb"
+        async with HaikuRAG(path, config=config, create=True) as rag:
+            for n in range(2):
+                await rag.import_document(
+                    DoclingDocument(name=f"d{n}"),
+                    [Chunk(content=f"text {n}", embedding=[0.1] * dim)],
+                    uri=f"test://d{n}",
+                )
+                if n == 0:
+                    await rag.store.create_tag("t1")
+        config.lancedb.databases = {"a": DatabaseEntry(location=str(path), tag="t1")}
+        fingerprints = await configured_fingerprints(config)
+        assert fingerprints["a"]["db_documents"] == 1

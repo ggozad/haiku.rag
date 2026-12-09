@@ -66,10 +66,12 @@ def config_hash(config: AppConfig) -> str:
     return hashlib.sha256(dumped.encode()).hexdigest()
 
 
-async def corpus_fingerprint(db_path: Path | None, config: AppConfig) -> dict[str, Any]:
-    """Identity of the database a run reads: path, row counts and the stored
-    embedder. Counts and identity are None when no database is placed or the
-    path does not exist; nothing is created."""
+async def corpus_fingerprint(
+    db_path: Path | None, config: AppConfig, tag: str | None = None
+) -> dict[str, Any]:
+    """Identity of the database a run reads, at `tag` when given: path, row
+    counts and the stored embedder. Counts and identity are None when no
+    database is placed or the path does not exist; nothing is created."""
     fingerprint: dict[str, Any] = {
         "db_path": None if db_path is None else str(db_path),
         "db_documents": None,
@@ -85,7 +87,7 @@ async def corpus_fingerprint(db_path: Path | None, config: AppConfig) -> dict[st
 
     from haiku.rag.store.info import gather_database_info
 
-    info = await gather_database_info(db_path, config)
+    info = await gather_database_info(db_path, config, tag=tag)
     if not info.exists:
         return fingerprint
     rows = {table.name: table.num_rows for table in info.tables}
@@ -102,6 +104,27 @@ async def corpus_fingerprint(db_path: Path | None, config: AppConfig) -> dict[st
         db_version=info.stored_version,
     )
     return fingerprint
+
+
+async def configured_fingerprints(config: AppConfig) -> dict[str, dict[str, Any]]:
+    """The fingerprint of every database `lancedb.databases` places, by name.
+    A location that is not local records its URI only."""
+    from haiku.rag.uri import is_local_uri, uri_to_path
+
+    fingerprints = {}
+    for name, entry in config.lancedb.databases.items():
+        location, tag = (
+            (entry, None) if isinstance(entry, str) else (entry.location, entry.tag)
+        )
+        if is_local_uri(location):
+            fingerprint = await corpus_fingerprint(uri_to_path(location), config, tag)
+        else:
+            fingerprint = {
+                **await corpus_fingerprint(None, config),
+                "db_path": location,
+            }
+        fingerprints[name] = {**fingerprint, "db_tag": tag}
+    return fingerprints
 
 
 def build_experiment_metadata(

@@ -80,6 +80,19 @@ class TestResumeRows:
         with pytest.raises(ValueError, match="uncommitted"):
             resume_rows(path, {**RUN, "git_dirty": current})
 
+    def test_refuses_to_resume_a_rejudged_file_with_a_plain_run(self, tmp_path: Path):
+        path = _file(
+            tmp_path, [_row("a", True)], {"r1": {**RUN, "rejudged_from": "/arm.jsonl"}}
+        )
+        with pytest.raises(ValueError, match="rejudged_from"):
+            resume_rows(path, RUN)
+
+    def test_refuses_a_changed_configured_database(self, tmp_path: Path):
+        recorded = {**RUN, "db_fingerprints": {"papers": {"db_chunks": 3}}}
+        path = _file(tmp_path, [_row("a", True)], {"r1": recorded})
+        with pytest.raises(ValueError, match="db_fingerprints"):
+            resume_rows(path, {**RUN, "db_fingerprints": {"papers": {"db_chunks": 4}}})
+
     def test_refuses_rows_that_name_no_run(self, tmp_path: Path):
         row = _row("a", True)
         del row["run_id"]
@@ -190,6 +203,42 @@ class TestResumedRun:
                 resume=first,
             )
         assert seen == [{"case-1", "case-3"}]
+
+    async def test_resuming_into_another_directory_brings_the_kept_runs_metadata(
+        self, tmp_path: Path
+    ):
+        first = await self._first(tmp_path)
+        kept_run = _rows(first)["case-1"]["run_id"]
+        elsewhere = tmp_path / "elsewhere"
+        answer = AsyncMock(return_value=CapabilityRunResult(answer="ANSWER: 42"))
+        with patch("evaluations.qa.run_capability_question", answer):
+            await run_qa_benchmark(
+                _spec(),
+                AppConfig(),
+                db_path=tmp_path / "test.lancedb",
+                results_dir=elsewhere,
+                resume=first,
+            )
+        assert run_metadata_path(elsewhere, kept_run).read_text() == (
+            run_metadata_path(tmp_path, kept_run).read_text()
+        )
+
+    async def test_a_resumed_run_reports_the_whole_file(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ):
+        first = await self._first(tmp_path)
+        answer = AsyncMock(return_value=CapabilityRunResult(answer="ANSWER: 7"))
+        with patch("evaluations.qa.run_capability_question", answer):
+            await run_qa_benchmark(
+                _spec(),
+                AppConfig(),
+                db_path=tmp_path / "test.lancedb",
+                results_dir=tmp_path,
+                resume=first,
+            )
+        out = capsys.readouterr().out
+        assert "Resumed file: 2 of 3 cases passed" in out
+        assert "QA Benchmark Results (rerun cases only)" in out
 
     async def test_refuses_kept_cases_outside_the_selection(self, tmp_path: Path):
         first = await self._first(tmp_path)
