@@ -565,6 +565,14 @@ class EvaluationsConfig(ConfigModel):
             "OpenAI-compatible endpoint."
         ),
     )
+    judge_max_concurrency: int | None = Field(
+        default=None,
+        ge=1,
+        description=(
+            "Most judge calls one run sends at once. Unset sends all of a "
+            "case's calls together."
+        ),
+    )
     system_one: SystemOneConfig | None = Field(
         default=None,
         description=(

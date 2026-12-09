@@ -5,6 +5,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, NamedTuple, cast
 
+from pydantic_ai import limit_model_concurrency
 from pydantic_evals import Case, set_eval_attribute
 from pydantic_evals import Dataset as EvalDataset
 from pydantic_evals.evaluators import Evaluator
@@ -362,6 +363,9 @@ async def run_qa_benchmark(
     citation_evaluator = spec.citation_evaluator
 
     qa_evaluator = spec.qa_evaluator
+    judge = get_model(judge_config, config)
+    if (cap := config.evaluations.judge_max_concurrency) is not None:
+        judge = limit_model_concurrency(judge, cap)
     system_one = config.evaluations.system_one
     system_one_session = None
     evaluators: list[Evaluator]
@@ -372,7 +376,7 @@ async def run_qa_benchmark(
             rubric=ANSWER_EQUIVALENCE_RUBRIC,
             include_input=True,
             include_expected_output=True,
-            model=get_model(judge_config, config),
+            model=judge,
             assertion={
                 "evaluation_name": "answer_equivalent",
                 "include_reason": True,
@@ -402,13 +406,13 @@ async def run_qa_benchmark(
         evaluators = [answer_judge]
     if citation_evaluator is not None:
         evaluators.append(citation_evaluator)
-    evaluators.append(AnswerFactsJudge(model=get_model(judge_config, config)))
+    evaluators.append(AnswerFactsJudge(model=judge))
     # RefusalJudge scores only cases whose metadata carries an answerability
     # label; on unlabeled datasets it returns no score without a judge call.
     evaluators.append(
         RefusalJudge(
             rubric=REFUSAL_RUBRIC,
-            model=get_model(judge_config, config),
+            model=judge,
             assertion={"evaluation_name": "refused", "include_reason": False},
         )
     )

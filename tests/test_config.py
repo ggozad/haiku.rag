@@ -308,6 +308,7 @@ def test_config_defaults():
     assert SandboxConfig().code_timeout == 60.0
     assert SandboxConfig().max_output_chars == 50_000
     assert EvaluationsConfig().system_one is None
+    assert EvaluationsConfig().judge_max_concurrency is None
 
     config = AppConfig()
     assert config.processing.pictures == "image"
@@ -329,6 +330,7 @@ def test_config_defaults():
     assert generated["sandbox"]["code_timeout"] == 60.0
     assert generated["sandbox"]["max_output_chars"] == 50_000
     assert generated["evaluations"]["system_one"] is None
+    assert generated["evaluations"]["judge_max_concurrency"] is None
 
 
 @pytest.mark.parametrize(
@@ -1377,3 +1379,8 @@ def test_generate_page_images_is_refused_as_removed(value):
     message = str(raised.value)
     assert "generate_page_images was removed" in message
     assert "store_originals" in message
+
+
+def test_the_judge_cap_admits_at_least_one_call() -> None:
+    with pytest.raises(ValidationError):
+        EvaluationsConfig(judge_max_concurrency=0)

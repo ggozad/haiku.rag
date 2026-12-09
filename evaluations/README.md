@@ -83,6 +83,8 @@ QA cases run one at a time, so a run's length is the number of cases times the m
 
 The capability runs on `qa.model` and the judge on `evaluations.judge`, both from the config. Without `evaluations.judge`, the judge is `ollama:qwen3.8`. Every reference config of a judged dataset carries the same judge block, and `evaluations/tests/test_reference_configs.py` keeps it identical across them. The reference configs name vLLM endpoints at `http://vllm:<port>`. Point their `base_url`s at your own OpenAI-compatible servers.
 
+A case sends all its judge calls at once: the verdict, the refusal check and one call per answer fact. `evaluations.judge_max_concurrency` caps how many one run has in flight, and the reference configs set it to 4. It changes no verdict, so `config_hash` leaves it out and the metadata records it as `judge_max_concurrency`.
+
 `evaluations.system_one` puts a System One decision model in front of the judge. The [Benchmarks](https://ggozad.github.io/haiku.rag/benchmarks/#faster-judging-with-a-system-one-model) page describes it and its measurements.
 
 ## Run identity and telemetry
@@ -95,7 +97,7 @@ Code: 56bb99b1828efc9ba9741b819e424aff80f36c50 | config hash: cd96ca0b1836de7677
 
 The same values are in the run's experiment metadata, with the corpus fingerprint and the settings that change results:
 
-- `git_sha`, `git_dirty` (untracked files ignored) and `config_hash`, the SHA-256 of the resolved `AppConfig`.
+- `git_sha`, `git_dirty` (untracked files ignored) and `config_hash`, the SHA-256 of the resolved `AppConfig` without `evaluations.judge_max_concurrency`.
 - `db_path`, `db_documents`, `db_chunks`, `db_embedder_provider`, `db_embedder_model`, `db_embedder_dim`, `db_version`, and `db_written_at`, the newest table version time. All are None when `lancedb.databases` places the databases.
 - The embedder, reranker, chunk size, `search_limit`, `max_context_chars`, `qa_max_searches`, `qa_max_executions`, `sandbox_code_timeout`, `sandbox_max_output_chars`, `document_filter` and `pair_key`.
 - `judge_*` and, on a QA run, `capability_*`: provider, model, temperature, max tokens, thinking and `extra_body`.
