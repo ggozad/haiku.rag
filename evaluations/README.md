@@ -75,6 +75,7 @@ Without `--skip-db`, the run first populates the dataset's database. A document 
 | `--vacuum-interval N` | Vacuum every N documents while populating. Default 100 |
 | `--results DIR` | Directory for the per-case result file. Default `evaluations/results/` in the haiku.rag data directory |
 | `--resume FILE` | Resume a run from its result file, partial or final, see [Resuming a run](#resuming-a-run) |
+| `--rejudge FILE` | Judge the answers stored in a result file again, see [Judging stored answers again](#judging-stored-answers-again) |
 | `--no-telemetry` | Run without Logfire |
 
 QA cases run one at a time, so a run's length is the number of cases times the mean case time. A `--limit` prefix checks the wiring and is a poor estimate of the full run's case time.
@@ -120,6 +121,10 @@ While the run is in progress, rows are appended to `<name>.<run id>.partial.json
 - `FILE` has rows without a run id, or a run's `.run.json` is missing
 
 Live MTRAG runs cannot resume.
+
+### Judging stored answers again
+
+`--rejudge FILE` scores the answers stored in `FILE` with the configured judge and evaluators, and writes a new result file. It runs no capability, population or retrieval. Each case gets its stored answer and attributes back, so `cited_map` and the other attribute-based scores come out as before, and only the verdicts can move. Rows without an answer are left out. Cases run side by side up to `evaluations.judge_max_concurrency`. Pass the dataset of the original run. `evaluations pair` then compares the two judges on identical answers, and the metadata records the file as `rejudged_from`.
 
 The per-case attributes are counted from the message history:
 

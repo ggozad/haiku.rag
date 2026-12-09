@@ -1,5 +1,6 @@
 """QA benchmarks: single-question runs and live multi-turn conversations."""
 
+import json
 from collections import Counter
 from collections.abc import Mapping
 from pathlib import Path
@@ -220,6 +221,19 @@ def _filter_qa_corpus(corpus, case_ids: set[str] | None, id_key: str = "id"):
     return filtered
 
 
+def _case_key(case: Case[Any, Any, dict[str, Any]], pair_key: str) -> str:
+    return str((case.metadata or {}).get(pair_key))
+
+
+def _stored_answers(path: Path) -> dict[str, dict[str, Any]]:
+    """The rows of a result file that carry an answer, by key."""
+    rows = [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
+    answered = {row["key"]: row for row in rows if row.get("answer") is not None}
+    if not answered:
+        raise ValueError(f"{path} has no answer to judge")
+    return answered
+
+
 def _cases_to_rerun(
     cases: list[Case[Any, Any, dict[str, Any]]],
     kept: list[dict[str, Any]],
@@ -227,7 +241,7 @@ def _cases_to_rerun(
 ) -> list[Case[Any, Any, dict[str, Any]]]:
     """The selected cases whose key has no kept row. Raises when a kept row is
     not a selected case, or when no case is left to run."""
-    keys = [str((case.metadata or {}).get(pair_key)) for case in cases]
+    keys = [_case_key(case, pair_key) for case in cases]
     kept_keys = {row["key"] for row in kept}
     if outside := kept_keys - set(keys):
         raise ValueError(
@@ -342,7 +356,12 @@ async def run_qa_benchmark(
     document_filter: str | None = None,
     results_dir: Path | None = None,
     resume: Path | None = None,
+    rejudge: Path | None = None,
 ) -> ReportCaseFailure[str, str, dict[str, str]] | None:
+    """`rejudge` judges the answers stored in a result file again, running no
+    capability, for the cases whose row has an answer."""
+    if resume is not None and rejudge is not None:
+        raise ValueError("a run can resume or rejudge, not both")
     run = await _prepare_qa_run(
         spec,
         config,
@@ -358,6 +377,20 @@ async def run_qa_benchmark(
     if resume is not None:
         cases = _cases_to_rerun(cases, kept, spec.pair_key)
         console.print(f"Resuming {resume}: {len(kept)} kept, {len(cases)} to rerun")
+    # pydantic-evals passes each case's own inputs object to the task.
+    row_of: dict[int, dict[str, Any]] = {}
+    if rejudge is not None:
+        stored = _stored_answers(rejudge)
+        cases = [case for case in cases if _case_key(case, spec.pair_key) in stored]
+        row_of = {
+            id(case.inputs): stored[_case_key(case, spec.pair_key)] for case in cases
+        }
+        if len(row_of) < len(cases):
+            raise ValueError(
+                "two cases share one inputs object: cannot tell their rows apart"
+            )
+        run.experiment_metadata["rejudged_from"] = str(rejudge)
+        console.print(f"Rejudging {len(cases)} answers from {rejudge}")
 
     _attach_relevant_uris(cases, spec, limit)
     citation_evaluator = spec.citation_evaluator
@@ -421,6 +454,12 @@ async def run_qa_benchmark(
         name=spec.key, cases=cases, evaluators=evaluators
     )
 
+    async def stored_answer(inputs: Any) -> str:
+        row = row_of[id(inputs)]
+        for attribute, value in (row.get("attributes") or {}).items():
+            set_eval_attribute(attribute, value)
+        return row["answer"]
+
     async def answer_question(inputs: str | ConversationInput) -> str:
         if isinstance(inputs, ConversationInput):
             question = inputs.question
@@ -456,9 +495,11 @@ async def run_qa_benchmark(
         write_run_metadata(results_dir, run_id, run.experiment_metadata)
     try:
         report = await evaluation_dataset.evaluate(
-            answer_question,
+            answer_question if rejudge is None else stored_answer,
             name=run.eval_name,
-            max_concurrency=1,
+            max_concurrency=1
+            if rejudge is None
+            else config.evaluations.judge_max_concurrency or 1,
             progress=True,
             metadata=run.experiment_metadata,
             lifecycle=None
