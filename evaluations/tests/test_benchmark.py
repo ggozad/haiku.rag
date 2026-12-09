@@ -897,6 +897,7 @@ class TestDocumentFilterThreading:
                 judge_model=judge,
                 case_ids={"finqa_dev_16", "finqa_dev_66"},
                 results_dir=tmp_path / "results",
+                resume=tmp_path / "run.jsonl",
             )
 
         assert mock_retrieval.call_args[1]["document_filter"] == expected
@@ -905,6 +906,22 @@ class TestDocumentFilterThreading:
         assert mock_qa.call_args[1]["judge_model"] is judge
         assert mock_qa.call_args[1]["case_ids"] == {"finqa_dev_16", "finqa_dev_66"}
         assert mock_qa.call_args[1]["results_dir"] == tmp_path / "results"
+        assert mock_qa.call_args[1]["resume"] == tmp_path / "run.jsonl"
+
+
+async def test_a_live_run_cannot_resume(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="live"):
+        await evaluate_dataset(
+            spec=stub_spec(live=True),
+            config=AppConfig(),
+            skip_db=True,
+            skip_retrieval=True,
+            skip_qa=False,
+            limit=None,
+            name=None,
+            db_path=None,
+            resume=tmp_path / "run.jsonl",
+        )
 
 
 async def test_population_refuses_a_configured_set():

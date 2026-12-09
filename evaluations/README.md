@@ -74,6 +74,7 @@ Without `--skip-db`, the run first populates the dataset's database. A document 
 | `--multimodal-only` | Retrieval only: keep the queries whose source type includes an image (OpenRAG Bench) |
 | `--vacuum-interval N` | Vacuum every N documents while populating. Default 100 |
 | `--results DIR` | Directory for the per-case result file. Default `evaluations/results/` in the haiku.rag data directory |
+| `--resume FILE` | Resume a run from its result file, partial or final, see [Resuming a run](#resuming-a-run) |
 | `--no-telemetry` | Run without Logfire |
 
 QA cases run one at a time, so a run's length is the number of cases times the mean case time. A `--limit` prefix checks the wiring and is a poor estimate of the full run's case time.
@@ -103,9 +104,20 @@ Runs send spans to Logfire under `service_name = 'evals'`. A run refuses to star
 
 ## Per-case results
 
-A QA run writes one JSON line per case to `<results dir>/<name>.<trace id>.jsonl`, and prints the path at the end. Each row holds the case name, the pairing key, the verdict, whether the answer cited anything, `cited_map`, the abort flag, the trace id, the answer, the judge's reason, the per-case attributes and the task duration. A run gated by `evaluations.system_one` also records which model decided each verdict, the probability and the served model.
+A QA run writes one JSON line per case to `<results dir>/<name>.<trace id>.jsonl`, and prints the path at the end. Each row holds the case name, the pairing key, the verdict, whether the answer cited anything, `cited_map`, the abort flag, the trace id, the answer, the judge's reason, the per-case attributes, the task duration and the run id. A run gated by `evaluations.system_one` also records which model decided each verdict, the probability and the served model.
 
-While the run is in progress, rows are appended to `<name>.<run id>.partial.jsonl`, so a killed run keeps the cases it completed. The run id keeps concurrent runs of one name apart, and a result file is never overwritten. Live MTRAG runs write no file.
+While the run is in progress, rows are appended to `<name>.<run id>.partial.jsonl`, so a killed run keeps the cases it completed. The run id keeps concurrent runs of one name apart, and a result file is never overwritten. Each run also writes its metadata to `<run id>.run.json` in the same directory. Live MTRAG runs write no file.
+
+### Resuming a run
+
+`--resume FILE` reruns the cases of `FILE` that were aborted or got no verdict and keeps the rest, then writes a new result file holding every case. Each row keeps the trace id and run id of the run that produced it. Pass the same dataset, config, `--limit` and `--filter-ids` as the interrupted run. The run refuses to start when:
+
+- any run whose rows `FILE` holds differs from this one in code revision, config hash, database fingerprint, dataset, filter or pairing key, or ran with uncommitted changes
+- the checkout has uncommitted changes
+- a row of `FILE` falls outside this run's cases, or every case already has a verdict
+- `FILE` has rows without a run id, or a run's `.run.json` is missing
+
+Live MTRAG runs cannot resume.
 
 The per-case attributes are counted from the message history:
 

@@ -41,7 +41,10 @@ async def evaluate_dataset(
     case_ids: set[str] | None = None,
     document_filter: str | None = None,
     results_dir: Path | None = None,
+    resume: Path | None = None,
 ) -> None:
+    if resume is not None and spec.live:
+        raise ValueError("--resume applies to single-question runs, not live ones")
     if document_filter is not None:
         console.print(f"Document filter: {document_filter}", style="dim")
 
@@ -101,6 +104,7 @@ async def evaluate_dataset(
                 case_ids=case_ids,
                 document_filter=document_filter,
                 results_dir=results_dir,
+                resume=resume,
             )
 
 
@@ -258,6 +262,15 @@ def run(
             "evaluations/results/ in the haiku.rag data directory."
         ),
     ),
+    resume: Path | None = typer.Option(
+        None,
+        "--resume",
+        help=(
+            "Result file of an interrupted run, partial or final. Keeps its "
+            "rows with a verdict and reruns the aborted and unjudged cases. "
+            "Refused when the code, config or database differ."
+        ),
+    ),
 ) -> None:
     if name is not None:
         try:
@@ -294,6 +307,7 @@ def run(
             case_ids=_load_case_ids(filter_ids),
             document_filter=document_filter,
             results_dir=results or default_results_path(),
+            resume=resume,
         )
     )
 
