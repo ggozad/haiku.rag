@@ -42,9 +42,14 @@ async def evaluate_dataset(
     document_filter: str | None = None,
     results_dir: Path | None = None,
     resume: Path | None = None,
+    rejudge: Path | None = None,
 ) -> None:
     if resume is not None and spec.live:
         raise ValueError("--resume applies to single-question runs, not live ones")
+    if rejudge is not None:
+        if spec.live:
+            raise ValueError("--rejudge applies to single-question runs, not live ones")
+        skip_db = skip_retrieval = True
     if document_filter is not None:
         console.print(f"Document filter: {document_filter}", style="dim")
 
@@ -105,6 +110,7 @@ async def evaluate_dataset(
                 document_filter=document_filter,
                 results_dir=results_dir,
                 resume=resume,
+                rejudge=rejudge,
             )
 
 
@@ -271,6 +277,14 @@ def run(
             "Refused when the code, config or database differ."
         ),
     ),
+    rejudge: Path | None = typer.Option(
+        None,
+        "--rejudge",
+        help=(
+            "Result file whose answers the configured judge scores again. "
+            "Runs no capability, population or retrieval."
+        ),
+    ),
 ) -> None:
     if name is not None:
         try:
@@ -308,6 +322,7 @@ def run(
             document_filter=document_filter,
             results_dir=results or default_results_path(),
             resume=resume,
+            rejudge=rejudge,
         )
     )
 
