@@ -69,6 +69,19 @@ class TestConfigHash:
         changed.search.limit = 7
         assert config_hash(changed) != config_hash(AppConfig())
 
+    def test_the_judge_cap_leaves_the_hash_alone(self) -> None:
+        capped = AppConfig()
+        capped.evaluations.judge_max_concurrency = 4
+        assert config_hash(capped) == config_hash(AppConfig())
+
+    def test_the_judge_cap_is_recorded_on_its_own(self) -> None:
+        capped = AppConfig()
+        capped.evaluations.judge_max_concurrency = 4
+        metadata = build_experiment_metadata(
+            dataset_key="t", test_cases=1, config=capped
+        )
+        assert metadata["judge_max_concurrency"] == 4
+
 
 class TestBuildExperimentMetadata:
     def test_a_retrieval_run_records_config_and_run_identity(self) -> None:

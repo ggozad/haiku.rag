@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Added
+
+- `evaluations run --resume FILE` reruns the aborted and unjudged cases of a single-question run and keeps the rest. It refuses when the code, config or database differ. Result rows record `run_id`, and each run writes `<run id>.run.json`.
+- `evaluations.judge_max_concurrency` caps the judge calls one evaluation run sends at once. `config_hash` leaves it out.
+
 ## [0.116.0] - 2026-12-08
 
 ### Fixed

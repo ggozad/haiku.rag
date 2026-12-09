@@ -57,8 +57,12 @@ def code_revision(path: Path | None = None) -> dict[str, Any]:
 
 
 def config_hash(config: AppConfig) -> str:
-    """SHA-256 of the resolved configuration."""
-    dumped = json.dumps(config.model_dump(mode="json"), sort_keys=True)
+    """SHA-256 of the resolved configuration, without the judge cap, which
+    changes no verdict."""
+    resolved = config.model_dump(
+        mode="json", exclude={"evaluations": {"judge_max_concurrency"}}
+    )
+    dumped = json.dumps(resolved, sort_keys=True)
     return hashlib.sha256(dumped.encode()).hexdigest()
 
 
@@ -133,6 +137,7 @@ def build_experiment_metadata(
         "document_filter": document_filter,
         "pair_key": pair_key,
         "config_hash": config_hash(config),
+        "judge_max_concurrency": config.evaluations.judge_max_concurrency,
         **code_revision(),
     }
     if judge_config is not None:

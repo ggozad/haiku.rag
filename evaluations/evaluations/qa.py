@@ -5,6 +5,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, NamedTuple, cast
 
+from pydantic_ai import limit_model_concurrency
 from pydantic_evals import Case, set_eval_attribute
 from pydantic_evals import Dataset as EvalDataset
 from pydantic_evals.evaluators import Evaluator
@@ -37,7 +38,13 @@ from evaluations.experiment import (
     build_experiment_metadata,
     corpus_fingerprint,
 )
-from evaluations.results import case_writer, new_run_id, write_results
+from evaluations.results import (
+    case_writer,
+    new_run_id,
+    resume_rows,
+    write_results,
+    write_run_metadata,
+)
 from haiku.rag.capabilities.rag import create_capability
 from haiku.rag.config import AppConfig
 from haiku.rag.config.models import ModelConfig
@@ -213,6 +220,25 @@ def _filter_qa_corpus(corpus, case_ids: set[str] | None, id_key: str = "id"):
     return filtered
 
 
+def _cases_to_rerun(
+    cases: list[Case[Any, Any, dict[str, Any]]],
+    kept: list[dict[str, Any]],
+    pair_key: str,
+) -> list[Case[Any, Any, dict[str, Any]]]:
+    """The selected cases whose key has no kept row. Raises when a kept row is
+    not a selected case, or when no case is left to run."""
+    keys = [str((case.metadata or {}).get(pair_key)) for case in cases]
+    kept_keys = {row["key"] for row in kept}
+    if outside := kept_keys - set(keys):
+        raise ValueError(
+            "kept rows are outside this run's selection: " + ", ".join(sorted(outside))
+        )
+    rerun = [case for case, key in zip(cases, keys) if key not in kept_keys]
+    if not rerun:
+        raise ValueError("nothing to rerun: every selected case has a verdict")
+    return rerun
+
+
 class _QARun(NamedTuple):
     cases: list[Case[Any, Any, dict[str, Any]]]
     db: Path | None
@@ -315,6 +341,7 @@ async def run_qa_benchmark(
     case_ids: set[str] | None = None,
     document_filter: str | None = None,
     results_dir: Path | None = None,
+    resume: Path | None = None,
 ) -> ReportCaseFailure[str, str, dict[str, str]] | None:
     run = await _prepare_qa_run(
         spec,
@@ -327,11 +354,18 @@ async def run_qa_benchmark(
         document_filter,
     )
     cases, judge_config = run.cases, run.judge_config
+    kept = [] if resume is None else resume_rows(resume, run.experiment_metadata)
+    if resume is not None:
+        cases = _cases_to_rerun(cases, kept, spec.pair_key)
+        console.print(f"Resuming {resume}: {len(kept)} kept, {len(cases)} to rerun")
 
     _attach_relevant_uris(cases, spec, limit)
     citation_evaluator = spec.citation_evaluator
 
     qa_evaluator = spec.qa_evaluator
+    judge = get_model(judge_config, config)
+    if (cap := config.evaluations.judge_max_concurrency) is not None:
+        judge = limit_model_concurrency(judge, cap)
     system_one = config.evaluations.system_one
     system_one_session = None
     evaluators: list[Evaluator]
@@ -342,7 +376,7 @@ async def run_qa_benchmark(
             rubric=ANSWER_EQUIVALENCE_RUBRIC,
             include_input=True,
             include_expected_output=True,
-            model=get_model(judge_config, config),
+            model=judge,
             assertion={
                 "evaluation_name": "answer_equivalent",
                 "include_reason": True,
@@ -372,13 +406,13 @@ async def run_qa_benchmark(
         evaluators = [answer_judge]
     if citation_evaluator is not None:
         evaluators.append(citation_evaluator)
-    evaluators.append(AnswerFactsJudge(model=get_model(judge_config, config)))
+    evaluators.append(AnswerFactsJudge(model=judge))
     # RefusalJudge scores only cases whose metadata carries an answerability
     # label; on unlabeled datasets it returns no score without a judge call.
     evaluators.append(
         RefusalJudge(
             rubric=REFUSAL_RUBRIC,
-            model=get_model(judge_config, config),
+            model=judge,
             assertion={"evaluation_name": "refused", "include_reason": False},
         )
     )
@@ -418,6 +452,8 @@ async def run_qa_benchmark(
         return result.answer
 
     run_id = new_run_id()
+    if results_dir is not None:
+        write_run_metadata(results_dir, run_id, run.experiment_metadata)
     try:
         report = await evaluation_dataset.evaluate(
             answer_question,
@@ -428,7 +464,11 @@ async def run_qa_benchmark(
             lifecycle=None
             if results_dir is None
             else case_writer(
-                results_dir, name=run.eval_name, pair_key=spec.pair_key, run_id=run_id
+                results_dir,
+                name=run.eval_name,
+                pair_key=spec.pair_key,
+                run_id=run_id,
+                kept=kept,
             ),
         )
     finally:
@@ -441,6 +481,7 @@ async def run_qa_benchmark(
             pair_key=spec.pair_key,
             directory=results_dir,
             run_id=run_id,
+            kept=kept,
         )
         console.print(f"Per-case results: {results_path}", style="dim", soft_wrap=True)
 

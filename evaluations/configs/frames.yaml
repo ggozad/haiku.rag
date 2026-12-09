@@ -45,6 +45,7 @@ qa:
         reasoning_effort: low
 
 evaluations:
+  judge_max_concurrency: 4
   judge:
     provider: openai
     name: Inferact/Qwen3.8-27B-NVFP4

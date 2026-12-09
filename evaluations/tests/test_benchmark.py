@@ -280,6 +280,69 @@ class TestFactsMetrics:
         assert row["passed"] is True
         assert row["answer_completeness"] == 1.0
 
+    @pytest.mark.parametrize("cap, peak", [(None, 11), (3, 3)])
+    async def test_a_case_sends_at_most_the_cap_of_judge_calls_at_once(
+        self, tmp_path: Path, cap: int | None, peak: int
+    ) -> None:
+        import asyncio
+
+        from pydantic_ai import ModelResponse, TextPart, ToolCallPart
+        from pydantic_ai.models.function import FunctionModel
+        from pydantic_evals import Case
+
+        from evaluations.capability_runner import CapabilityRunResult
+
+        facts = [f"Fact {n}." for n in range(10)]
+        spec = stub_spec(
+            qa_loader=lambda: [{"id": "t1"}],
+            qa_case_builder=lambda idx, doc: Case(
+                name="c1",
+                inputs="q1",
+                expected_output="ref",
+                metadata={"question_id": "q1", "answer_facts": facts},
+            ),
+        )
+        running, seen, everyone = 0, [], asyncio.Event()
+
+        async def judge(messages, info) -> ModelResponse:
+            nonlocal running
+            running += 1
+            seen.append(running)
+            if running == 11:
+                everyone.set()
+            # Held until all 11 calls are in flight, or briefly when a cap keeps
+            # them from getting there.
+            try:
+                await asyncio.wait_for(everyone.wait(), 0.2)
+            except TimeoutError:
+                pass
+            running -= 1
+            return ModelResponse(
+                parts=[
+                    ToolCallPart(
+                        info.output_tools[0].name,
+                        {"reason": "r", "pass": True, "score": 1.0},
+                    )
+                    if info.output_tools
+                    else TextPart("yes")
+                ]
+            )
+
+        config = AppConfig()
+        config.evaluations.judge_max_concurrency = cap
+        with (
+            patch("evaluations.qa.get_model", return_value=FunctionModel(judge)),
+            patch(
+                "evaluations.qa.run_capability_question",
+                new_callable=AsyncMock,
+                return_value=CapabilityRunResult(answer="answer"),
+            ),
+        ):
+            await run_qa_benchmark(spec, config, db_path=tmp_path / "test.lancedb")
+
+        assert len(seen) == 11
+        assert max(seen) == peak
+
 
 class TestLiveSummary:
     def _case(self, scores: dict[str, float | int]) -> MagicMock:
@@ -897,6 +960,7 @@ class TestDocumentFilterThreading:
                 judge_model=judge,
                 case_ids={"finqa_dev_16", "finqa_dev_66"},
                 results_dir=tmp_path / "results",
+                resume=tmp_path / "run.jsonl",
             )
 
         assert mock_retrieval.call_args[1]["document_filter"] == expected
@@ -905,6 +969,22 @@ class TestDocumentFilterThreading:
         assert mock_qa.call_args[1]["judge_model"] is judge
         assert mock_qa.call_args[1]["case_ids"] == {"finqa_dev_16", "finqa_dev_66"}
         assert mock_qa.call_args[1]["results_dir"] == tmp_path / "results"
+        assert mock_qa.call_args[1]["resume"] == tmp_path / "run.jsonl"
+
+
+async def test_a_live_run_cannot_resume(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="live"):
+        await evaluate_dataset(
+            spec=stub_spec(live=True),
+            config=AppConfig(),
+            skip_db=True,
+            skip_retrieval=True,
+            skip_qa=False,
+            limit=None,
+            name=None,
+            db_path=None,
+            resume=tmp_path / "run.jsonl",
+        )
 
 
 async def test_population_refuses_a_configured_set():

@@ -298,6 +298,7 @@ The capability runs on `qa.model` and the judge on `evaluations.judge`, both fro
 
 ```yaml
 evaluations:
+  judge_max_concurrency: 4   # judge calls in flight per run
   judge:
     provider: openai
     name: Inferact/Qwen3.8-27B-NVFP4
@@ -311,6 +312,8 @@ evaluations:
       chat_template_kwargs:
         reasoning_effort: low   # qwen3.8: low | medium | xhigh (default)
 ```
+
+A case sends all its judge calls at once, one of them per answer fact on EnterpriseRAG-Bench. `judge_max_concurrency` queues them in the run instead of at the server. It changes no verdict and is left out of `config_hash`.
 
 ### Faster judging with a System One model
 

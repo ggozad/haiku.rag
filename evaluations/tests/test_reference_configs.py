@@ -45,12 +45,15 @@ def test_judge_pinned_where_the_judge_runs(path: Path) -> None:
     comparable across runs. Datasets that bring a deterministic evaluator
     never construct a judge, so a judge block there would be dead config.
     """
-    judge = _load(path).evaluations.judge
+    evaluations = _load(path).evaluations
+    judge = evaluations.judge
     if DATASETS[path.stem].qa_evaluator is not None:
         assert judge is None
+        assert evaluations.judge_max_concurrency is None
         return
 
     assert judge is not None
+    assert evaluations.judge_max_concurrency == 4
     assert judge.temperature == PINNED_JUDGE_SAMPLING["temperature"]
     assert judge.max_tokens == PINNED_JUDGE_SAMPLING["max_tokens"]
     assert judge.extra_body == PINNED_JUDGE_SAMPLING["extra_body"]

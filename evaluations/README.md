@@ -74,6 +74,7 @@ Without `--skip-db`, the run first populates the dataset's database. A document 
 | `--multimodal-only` | Retrieval only: keep the queries whose source type includes an image (OpenRAG Bench) |
 | `--vacuum-interval N` | Vacuum every N documents while populating. Default 100 |
 | `--results DIR` | Directory for the per-case result file. Default `evaluations/results/` in the haiku.rag data directory |
+| `--resume FILE` | Resume a run from its result file, partial or final, see [Resuming a run](#resuming-a-run) |
 | `--no-telemetry` | Run without Logfire |
 
 QA cases run one at a time, so a run's length is the number of cases times the mean case time. A `--limit` prefix checks the wiring and is a poor estimate of the full run's case time.
@@ -81,6 +82,8 @@ QA cases run one at a time, so a run's length is the number of cases times the m
 ### Models
 
 The capability runs on `qa.model` and the judge on `evaluations.judge`, both from the config. Without `evaluations.judge`, the judge is `ollama:qwen3.8`. Every reference config of a judged dataset carries the same judge block, and `evaluations/tests/test_reference_configs.py` keeps it identical across them. The reference configs name vLLM endpoints at `http://vllm:<port>`. Point their `base_url`s at your own OpenAI-compatible servers.
+
+A case sends all its judge calls at once: the verdict, the refusal check and one call per answer fact. `evaluations.judge_max_concurrency` caps how many one run has in flight, and the reference configs set it to 4. It changes no verdict, so `config_hash` leaves it out and the metadata records it as `judge_max_concurrency`.
 
 `evaluations.system_one` puts a System One decision model in front of the judge. The [Benchmarks](https://ggozad.github.io/haiku.rag/benchmarks/#faster-judging-with-a-system-one-model) page describes it and its measurements.
 
@@ -94,7 +97,7 @@ Code: 56bb99b1828efc9ba9741b819e424aff80f36c50 | config hash: cd96ca0b1836de7677
 
 The same values are in the run's experiment metadata, with the corpus fingerprint and the settings that change results:
 
-- `git_sha`, `git_dirty` (untracked files ignored) and `config_hash`, the SHA-256 of the resolved `AppConfig`.
+- `git_sha`, `git_dirty` (untracked files ignored) and `config_hash`, the SHA-256 of the resolved `AppConfig` without `evaluations.judge_max_concurrency`.
 - `db_path`, `db_documents`, `db_chunks`, `db_embedder_provider`, `db_embedder_model`, `db_embedder_dim`, `db_version`, and `db_written_at`, the newest table version time. All are None when `lancedb.databases` places the databases.
 - The embedder, reranker, chunk size, `search_limit`, `max_context_chars`, `qa_max_searches`, `qa_max_executions`, `sandbox_code_timeout`, `sandbox_max_output_chars`, `document_filter` and `pair_key`.
 - `judge_*` and, on a QA run, `capability_*`: provider, model, temperature, max tokens, thinking and `extra_body`.
@@ -103,9 +106,20 @@ Runs send spans to Logfire under `service_name = 'evals'`. A run refuses to star
 
 ## Per-case results
 
-A QA run writes one JSON line per case to `<results dir>/<name>.<trace id>.jsonl`, and prints the path at the end. Each row holds the case name, the pairing key, the verdict, whether the answer cited anything, `cited_map`, the abort flag, the trace id, the answer, the judge's reason, the per-case attributes and the task duration. A run gated by `evaluations.system_one` also records which model decided each verdict, the probability and the served model.
+A QA run writes one JSON line per case to `<results dir>/<name>.<trace id>.jsonl`, and prints the path at the end. Each row holds the case name, the pairing key, the verdict, whether the answer cited anything, `cited_map`, the abort flag, the trace id, the answer, the judge's reason, the per-case attributes, the task duration and the run id. A run gated by `evaluations.system_one` also records which model decided each verdict, the probability and the served model.
 
-While the run is in progress, rows are appended to `<name>.<run id>.partial.jsonl`, so a killed run keeps the cases it completed. The run id keeps concurrent runs of one name apart, and a result file is never overwritten. Live MTRAG runs write no file.
+While the run is in progress, rows are appended to `<name>.<run id>.partial.jsonl`, so a killed run keeps the cases it completed. The run id keeps concurrent runs of one name apart, and a result file is never overwritten. Each run also writes its metadata to `<run id>.run.json` in the same directory. Live MTRAG runs write no file.
+
+### Resuming a run
+
+`--resume FILE` reruns the cases of `FILE` that were aborted or got no verdict and keeps the rest, then writes a new result file holding every case. Each row keeps the trace id and run id of the run that produced it. Pass the same dataset, config, `--limit` and `--filter-ids` as the interrupted run. The run refuses to start when:
+
+- any run whose rows `FILE` holds differs from this one in code revision, config hash, database fingerprint, dataset, filter or pairing key, or ran with uncommitted changes
+- the checkout has uncommitted changes
+- a row of `FILE` falls outside this run's cases, or every case already has a verdict
+- `FILE` has rows without a run id, or a run's `.run.json` is missing
+
+Live MTRAG runs cannot resume.
 
 The per-case attributes are counted from the message history:
 

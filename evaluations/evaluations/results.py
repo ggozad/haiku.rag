@@ -1,5 +1,6 @@
 import json
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -63,7 +64,9 @@ def _passed(case: ReportCase) -> bool | None:
     return None
 
 
-def _case_row(case: ReportCase, pair_key: str, trace_id: str | None) -> dict[str, Any]:
+def _case_row(
+    case: ReportCase, pair_key: str, trace_id: str | None, run_id: str
+) -> dict[str, Any]:
     cited_map = case.scores.get("cited_map")
     verdict = case.assertions.get("answer_equivalent")
     decided_by = case.labels.get("answer_equivalent_decided_by")
@@ -88,11 +91,12 @@ def _case_row(case: ReportCase, pair_key: str, trace_id: str | None) -> dict[str
         "system_one_model": None if served_model is None else served_model.value,
         "attributes": dict(case.attributes),
         "task_duration": case.task_duration,
+        "run_id": run_id,
     }
 
 
 def _failure_row(
-    failure: ReportCaseFailure, pair_key: str, trace_id: str | None
+    failure: ReportCaseFailure, pair_key: str, trace_id: str | None, run_id: str
 ) -> dict[str, Any]:
     return {
         "case_name": failure.name,
@@ -109,6 +113,7 @@ def _failure_row(
         "system_one_model": None,
         "attributes": {},
         "task_duration": None,
+        "run_id": run_id,
     }
 
 
@@ -118,21 +123,29 @@ def partial_path(directory: Path, name: str, run_id: str) -> Path:
 
 
 def case_writer(
-    directory: Path, *, name: str, pair_key: str, run_id: str
+    directory: Path,
+    *,
+    name: str,
+    pair_key: str,
+    run_id: str,
+    kept: Sequence[dict[str, Any]] = (),
 ) -> type[CaseLifecycle]:
-    """A pydantic-evals lifecycle appending one row per case as it finishes."""
+    """A pydantic-evals lifecycle appending one row per case as it finishes,
+    after the `kept` rows of a resumed run."""
     check_run_name(name)
     path = partial_path(directory, name, run_id)
     directory.mkdir(parents=True, exist_ok=True)
+    if kept:
+        path.write_text("".join(json.dumps(row) + "\n" for row in kept))
 
     class Writer(CaseLifecycle):
         async def teardown(self, result: ReportCase | ReportCaseFailure | None) -> None:
             if result is None:
                 return
             row = (
-                _failure_row(result, pair_key, None)
+                _failure_row(result, pair_key, None, run_id)
                 if isinstance(result, ReportCaseFailure)
-                else _case_row(result, pair_key, None)
+                else _case_row(result, pair_key, None, run_id)
             )
             with path.open("a") as out:
                 out.write(json.dumps(row) + "\n")
@@ -147,14 +160,20 @@ def write_results(
     pair_key: str,
     directory: Path,
     run_id: str,
+    kept: Sequence[dict[str, Any]] = (),
 ) -> Path:
-    """One JSON line per case, failures included as aborted, sorted by case
-    name, to `<name>.<trace id>.jsonl` (`notrace-<run id>` without a trace). Raises rather than overwrite a file, and removes the run's partial
-    file."""
+    """One JSON line per case, failures included as aborted, plus the `kept`
+    rows of a resumed run, sorted by case name, to `<name>.<trace id>.jsonl`
+    (`notrace-<run id>` without a trace). Raises rather than overwrite a file,
+    and removes the run's partial file."""
     check_run_name(name)
-    rows = [_case_row(case, pair_key, report.trace_id) for case in report.cases]
+    rows = [*kept]
     rows += [
-        _failure_row(failure, pair_key, report.trace_id) for failure in report.failures
+        _case_row(case, pair_key, report.trace_id, run_id) for case in report.cases
+    ]
+    rows += [
+        _failure_row(failure, pair_key, report.trace_id, run_id)
+        for failure in report.failures
     ]
     rows.sort(key=lambda row: row["case_name"])
     tag = _trace(report.trace_id) or f"notrace-{run_id}"
@@ -164,6 +183,62 @@ def write_results(
         out.write("".join(json.dumps(row) + "\n" for row in rows))
     partial_path(directory, name, run_id).unlink(missing_ok=True)
     return path
+
+
+def run_metadata_path(directory: Path, run_id: str) -> Path:
+    return directory / f"{run_id}.run.json"
+
+
+def write_run_metadata(directory: Path, run_id: str, metadata: dict[str, Any]) -> None:
+    directory.mkdir(parents=True, exist_ok=True)
+    with run_metadata_path(directory, run_id).open("x") as out:
+        json.dump(metadata, out, default=str)
+
+
+# What a resumed run must share with every run whose rows it keeps.
+RUN_IDENTITY = (
+    "dataset",
+    "document_filter",
+    "pair_key",
+    "config_hash",
+    "git_sha",
+    "db_path",
+    "db_documents",
+    "db_chunks",
+    "db_embedder_provider",
+    "db_embedder_model",
+    "db_embedder_dim",
+    "db_version",
+    "db_written_at",
+)
+
+
+def resume_rows(path: Path, metadata: dict[str, Any]) -> list[dict[str, Any]]:
+    """The rows of `path` that carry a verdict, after checking that every run
+    they came from matches `metadata`. Aborted and unjudged rows are left out,
+    to run again."""
+    rows = [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
+    current = json.loads(json.dumps(metadata, default=str))
+    if current.get("git_dirty"):
+        raise ValueError("cannot resume from a checkout with uncommitted changes")
+    for run_id in sorted({row.get("run_id") for row in rows}, key=str):
+        if run_id is None:
+            raise ValueError(f"{path} has rows without a run id: it cannot be resumed")
+        recorded_path = run_metadata_path(path.parent, run_id)
+        if not recorded_path.exists():
+            raise ValueError(
+                f"no metadata for run {run_id}: {recorded_path} is missing"
+            )
+        recorded = json.loads(recorded_path.read_text())
+        if recorded.get("git_dirty"):
+            raise ValueError(f"run {run_id} ran with uncommitted changes")
+        for key in RUN_IDENTITY:
+            if recorded.get(key) != current.get(key):
+                raise ValueError(
+                    f"run {run_id} has {key}={recorded.get(key)!r}, "
+                    f"this run has {current.get(key)!r}"
+                )
+    return [row for row in rows if row["passed"] is not None and not row["aborted"]]
 
 
 def read_results(path: Path) -> list[CaseOutcome]:
