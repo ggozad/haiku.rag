@@ -775,6 +775,26 @@ class TestFilterQaCorpus:
 
         assert ENTERPRISE_RAG_SPEC.case_id_key == "question_id"
 
+    @pytest.mark.parametrize(
+        "spec_name",
+        ["ORB_TEXT_SPEC", "ORB_MULTIMODAL_SPEC", "ORB_MULTIMODAL_NEMOTRON_SPEC"],
+    )
+    def test_open_rag_bench_filters_on_query_id(self, spec_name: str) -> None:
+        from datasets import Dataset
+
+        from evaluations.datasets import open_rag_bench
+        from evaluations.qa import _filter_qa_corpus
+
+        spec = getattr(open_rag_bench, spec_name)
+        corpus = Dataset.from_list(
+            [
+                {"query_id": q, "query": "?", "type": "t", "source": "s", "answer": "a"}
+                for q in ("q1", "q2", "q3")
+            ]
+        )
+        out = _filter_qa_corpus(corpus, {"q1", "q3"}, spec.case_id_key)
+        assert out["query_id"] == ["q1", "q3"]
+
 
 class TestLoadCaseIds:
     def test_reads_strips_and_drops_blanks(self, tmp_path: Path) -> None:
