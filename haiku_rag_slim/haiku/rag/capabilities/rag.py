@@ -859,6 +859,9 @@ class RAGCapability(AbstractCapability[Any]):
             """Search the knowledge base for evidence to analyze.
 
             Args:
+                query: A complete question or sentence in natural language, not
+                    keywords. For the first search, the user's question in their
+                    own words.
                 sources: Collections to search, by name. Omit to search every
                     collection this run covers; an empty list searches none.
             """

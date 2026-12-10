@@ -12,6 +12,10 @@
 
 - `evaluations run --filter-ids` matches OpenRAG Bench cases by `query_id`.
 
+### Changed
+
+- The RAG capability's instructions (`rag.md`) make `search → cite → answer` the default and name the uses of `execute_code`. They ask for the user's question as the first search, a reworded search after a miss, and `cite` in a response without answer text. The `search` tool's `query` parameter carries a description.
+
 ## [0.116.0] - 2026-12-08
 
 ### Fixed
