@@ -2,7 +2,7 @@
 
 haiku.rag is evaluated on EnterpriseRAG-Bench, OpenRAG Bench (ORB), T²-RAGBench, HotpotQA, FRAMES and MTRAG. Retrieval, QA accuracy and citation retrieval are scored end to end through the RAG capability, see [Methodology](#methodology).
 
-Each footnote names the haiku.rag version and the judge a row was measured with. Rows are not re-run when either changes, so compare rows that share both. Rows before v0.87.0 ran the capability architecture that release replaced.
+Each footnote names the haiku.rag version and the judge that measured the row. A new run of a model replaces its row, and other rows keep their version and judge, so compare rows that share both. Rows before v0.87.0 ran the capability architecture that release replaced.
 
 Only the EnterpriseRAG-Bench database has a vector index. Every other number reflects exact brute-force kNN. For the effect of an index, see [Vector indexing](configuration/storage.md#vector-indexing).
 
@@ -16,22 +16,24 @@ Its headline score is the mean over questions of correctness × completeness: co
 
 | Embedding Model | Reranker | Queries | Recall@10 |
 |-----------------|----------|--------:|----------:|
-| `google/embeddinggemma-2` | `nvidia/llama-nemotron-rerank-vl-1b-v2` | 470 | 0.7837 |
+| `google/embeddinggemma-2` | `nvidia/llama-nemotron-rerank-vl-1b-v2` | 470 | 0.7908 |
 
-*v0.101.0, the stack of the QA rows below: the reranker scores 200 candidates (`search.rerank_pool_factor` 20). 30 questions have no gold documents and are not scored.*
+*v0.117.0, the embedder and reranker of the QA rows below, with the embedder served by vLLM. The reranker scores 200 candidates (`search.rerank_pool_factor` 20). 30 questions have no gold documents and are not scored.*
 
 #### QA accuracy, completeness and citation retrieval
 
 | Capability model | Cases | QA accuracy | Mean completeness | Mean `erb_score` | Mean `cited_map` |
 |------------------|------:|-------------|-------------------|------------------|------------------|
+| `Qwen4-35B-A3B-FP8` | 500 | 0.892 | 0.896 | 0.867 | 0.854 |
 | `Inkling-2-Mini` | 500 | 0.882 | 0.886 | 0.858 | 0.780 |
-| `Qwen3.8-27B-NVFP4` | 500 | 0.860 | 0.847 | 0.816 | 0.743 |
 | `Muse-Glimmer-30B-NVFP4-W4A4` | 500 | 0.828 | 0.827 | 0.791 | 0.699 |
 | `gemma-4-26B-A4B-it-FP8-Dynamic` | 500 | 0.642 | 0.667 | 0.588 | 0.489 |
 
-*v0.101.0, `google/embeddinggemma-2` (768, question-answering prefixes, served through sentence-transformers in fp32) with `nvidia/llama-nemotron-rerank-vl-1b-v2`, `search.limit` 10, `sandbox.code_timeout` 120, all judged by `Qwen3.8-27B` at `reasoning_effort: low`. Aborted cases count as failures, and completeness, `erb_score` and `cited_map` count them as 0. Qwen3.8: `max_tokens` 32768, `reasoning_effort: low`, 3 aborts, median 21 s per case, self-judged. Muse-Glimmer: `max_tokens` 16384, `reasoning_strength: high`, 14 aborts (6 past its 131,072-token context, 7 on tool calls that kept failing validation, 1 past `max_tokens`), median 37 s. Over the 486 cases it finished, its accuracy is 0.852. Gemma 4: `max_tokens` 8192, no thinking, 6 aborts, median 6 s, about one search per question against 2.6 for Qwen3.8. The database has an IVF_PQ vector index.*
+*v0.101.0, `google/embeddinggemma-2` (768, question-answering prefixes, served through sentence-transformers in fp32) with `nvidia/llama-nemotron-rerank-vl-1b-v2`, `search.limit` 10, `sandbox.code_timeout` 120, all judged by `Qwen3.8-27B` at `reasoning_effort: low`. Aborted cases count as failures, and completeness, `erb_score` and `cited_map` count them as 0. Muse-Glimmer: `max_tokens` 16384, `reasoning_strength: high`, 14 aborts (6 past its 131,072-token context, 7 on tool calls that kept failing validation, 1 past `max_tokens`), median 37 s. Over the 486 cases it finished, its accuracy is 0.852. Gemma 4: `max_tokens` 8192, no thinking, 6 aborts, median 6 s, about one search per question. The database has an IVF_PQ vector index.*
 
 *Inkling-2-Mini ran on v0.113.0 with the same embedder, reranker, search settings, sandbox timeout and judge, and the same counting of aborts. The other rows ran on v0.101.0. vLLM nightly 0.34.1, 262,144-token context, fp8 KV cache, DSpark speculative decoding. `max_tokens` 32768, no temperature or reasoning setting, 1 abort past its context window, median 85 s per case.*
+
+*Qwen4 ran on v0.117.0 with the same reranker, search settings and sandbox timeout, `google/embeddinggemma-2` served by vLLM, and judged by `Qwen4-35B-A3B-FP8` at `reasoning_effort: low`, so self-judged. `max_tokens` 32768, temperature 1.0, `reasoning_effort: high`, no aborts, median 9 s per case.*
 
 #### Leaderboard
 
@@ -72,20 +74,20 @@ Two approaches are measured:
 |------------------------------------------|------------------------------------------------------|------:|-------:|
 | `Qwen/Qwen3-VL-Embedding-8B`             | none                                                 |  3045 | 0.9774 |
 | `nvidia/llama-nemotron-embed-vl-1b-v2`   | none                                                 |  3045 | 0.9798 |
-| `nvidia/llama-nemotron-embed-vl-1b-v2`   | `nvidia/llama-nemotron-rerank-vl-1b-v2` (multimodal) |  3045 | 0.9899 |
+| `nvidia/llama-nemotron-embed-vl-1b-v2`   | `nvidia/llama-nemotron-rerank-vl-1b-v2` (multimodal) |  3045 | 0.9918 |
 
-*The reranked row: v0.88.0, `reranking.multimodal: true`, the stack of the QA rows below. The Qwen3-VL row: v0.52.0.*
+*The reranked row: v0.117.0, `reranking.multimodal: true`, the stack of the QA rows below. The Qwen3-VL row: v0.52.0.*
 
 #### QA accuracy and citation retrieval
 
 | Capability model | Cases | QA accuracy | Mean `cited_map` |
 |------------------|------:|-------------|------------------|
+| `vllm:Qwen4-35B-A3B-FP8` | 3045 | 0.9681 | 0.9888 |
 | `vllm:Muse-Glimmer-30B-NVFP4-W4A4` | 3045 | 0.9620 | 0.9847 |
-| `vllm:Qwen3.8-27B-NVFP4` | 3045 | 0.9688 | 0.9907 |
 
-*v0.88.0, the reranked retrieval stack above, judged by `Qwen3.8-27B` at `reasoning_effort: low`. Accuracy is over judged cases, 3028 and 3043 of 3045, the rest lost to the search tool exhausting its retry limit. Counting the unjudged as failures gives 0.9566 and 0.9682. Mean 26.15 s and 13.95 s per case. Muse-Glimmer runs at `chat_template_kwargs.reasoning_strength: high`, Qwen3.8 at `reasoning_effort: low`.*
+*Qwen4: v0.117.0, the reranked retrieval stack above, judged by `Qwen4-35B-A3B-FP8` at `reasoning_effort: low`, so self-judged. `max_tokens` 32768, temperature 1.0, `reasoning_effort: high`. No aborts and no unjudged cases. Median 6.4 s per case.*
 
-*Paired on the 3023 cases judged in both, accuracy does not separate the models (McNemar exact p = 0.09). `cited_map` favours Qwen3.8, better on 44 cases and worse on 19 (sign test p = 0.0025). The Qwen3.8 row is self-judged. An independent judge agreed on 95% of a 120-case sample and was never stricter.*
+*Muse-Glimmer: v0.88.0 with the same stack, judged by `Qwen3.8-27B` at `reasoning_effort: low`, `chat_template_kwargs.reasoning_strength: high`. Accuracy is over 3028 judged cases of 3045. The other 17 failed when the search tool exhausted its retry limit. Counting the unjudged as failures gives 0.9566. Mean 26.15 s per case.*
 
 ### Text embedder with VLM picture descriptions
 
@@ -151,27 +153,23 @@ Gold sets span 2 to 23 articles, more than a result window holds or an answer ci
 
 | Embedding Model                        | Reranker                                 | Cases | MAP    |
 |----------------------------------------|------------------------------------------|------:|-------:|
-| `nvidia/llama-nemotron-embed-vl-1b-v2` | `nvidia/llama-nemotron-rerank-vl-1b-v2` |   822 | 0.5966 |
+| `nvidia/llama-nemotron-embed-vl-1b-v2` | `nvidia/llama-nemotron-rerank-vl-1b-v2` |   822 | 0.5908 |
 
-*v0.88.0, the stack of the QA rows below. Single-query retrieval scores zero on 11 questions, those whose gold article's subject the question never names. The agentic run answers 6 of them correctly.*
+*v0.117.0, the stack of the QA rows below.*
 
 #### QA accuracy and citation retrieval
 
 | Capability model | Cases | QA accuracy | Mean `cited_map` |
 |------------------|------:|-------------|------------------|
-| `vllm:Muse-Glimmer-30B-NVFP4-W4A4` | 822 | 0.8938 | 0.7342 |
-| `vllm:Qwen3.8-27B-NVFP4` | 822 | 0.9077 | 0.7312 |
-
-*v0.88.0, `nvidia/llama-nemotron-embed-vl-1b-v2` (vLLM, 2048) with `nvidia/llama-nemotron-rerank-vl-1b-v2`, judged by `Qwen3.8-27B` at `reasoning_effort: low`. Accuracy is over judged cases, 810 and 802 of 822, the rest lost to the search tool exhausting its retry limit. Counting the unjudged as failures gives 0.8808 and 0.8856. Mean 62.56 s and 30.21 s per case. The Qwen3.8 row is self-judged.*
-
-*Paired on the 791 cases judged in both, neither metric separates the models (accuracy McNemar exact p = 0.80, `cited_map` sign test p = 0.16). Not comparable with FRAMES results before v0.87.0, which used a different corpus build, embedder, reranker and capability.*
-
-| Capability model | Cases | QA accuracy | Mean `cited_map` |
-|------------------|------:|-------------|------------------|
+| `vllm:Qwen4-35B-A3B-FP8` | 822 | 0.9063 | 0.7930 |
 | `vllm:Inkling-2-Mini` | 822 | 0.9088 | 0.8001 |
-| `vllm:Qwen3.8-27B-NVFP4` | 822 | 0.9026 | 0.7436 |
+| `vllm:Muse-Glimmer-30B-NVFP4-W4A4` | 822 | 0.8938 | 0.7342 |
 
-*v0.114.0, the same embedder, reranker and judge as above. The two rows differ only in `qa.model`. Inkling-2-Mini: `max_tokens` 32768, no temperature or reasoning setting, no unjudged cases, median 29 s per case. Qwen3.8: `max_tokens` 16384, temperature 0.6, `reasoning_effort: low`, self-judged. Its accuracy is over 801 judged cases. The other 21 spent `max_tokens` before any answer. Counting them as failures gives 0.8796. Median 38 s. Paired, accuracy does not separate the models (McNemar exact p = 0.08) and `cited_map` does (205 cases up, 73 down, sign test p < 0.0001).*
+*Qwen4: v0.117.0, `nvidia/llama-nemotron-embed-vl-1b-v2` (vLLM, 2048) with `nvidia/llama-nemotron-rerank-vl-1b-v2`, judged by `Qwen4-35B-A3B-FP8` at `reasoning_effort: low`, so self-judged. `max_tokens` 32768, temperature 1.0, `reasoning_effort: high`. No aborts and no unjudged cases. Median 7.5 s per case.*
+
+*Inkling-2-Mini: v0.114.0 with the same embedder and reranker, judged by `Qwen3.8-27B` at `reasoning_effort: low`. `max_tokens` 32768, no temperature or reasoning setting, no unjudged cases, median 29 s per case.*
+
+*Muse-Glimmer: v0.88.0 with the same embedder and reranker, judged by `Qwen3.8-27B` at `reasoning_effort: low`, `chat_template_kwargs.reasoning_strength: high`. Accuracy is over 810 judged cases of 822. The other 12 failed when the search tool exhausted its retry limit. Counting the unjudged as failures gives 0.8808. Mean 62.56 s per case.*
 
 ## MTRAG (ClapNQ)
 
@@ -191,9 +189,11 @@ Comparable with [IBM's published results](https://github.com/IBM/mt-rag-benchmar
 | Retriever | Queries | R@5 | R@10 | nDCG@5 | nDCG@10 |
 |-----------|---------|----:|-----:|-------:|--------:|
 | Elser (IBM) | lastturn | 0.49 | 0.58 | 0.45 | 0.49 |
-| `haiku.rag` | lastturn | 0.501 | 0.600 | 0.455 | 0.497 |
+| `haiku.rag` | lastturn | 0.496 | 0.598 | 0.473 | 0.516 |
 | Elser (IBM) | rewrite | 0.52 | 0.64 | 0.48 | 0.54 |
-| `haiku.rag` | rewrite | 0.548 | 0.668 | 0.503 | 0.556 |
+| `haiku.rag` | rewrite | 0.531 | 0.660 | 0.500 | 0.555 |
+
+*v0.117.0, `qwen3-embedding-4b` (vLLM, 2560) with `nvidia/llama-nemotron-rerank-vl-1b-v2`, the stack of the v0.114.0 and v0.117.0 QA rows.*
 
 #### QA accuracy and citation retrieval
 
@@ -221,9 +221,18 @@ On v0.114.0, gold-prefix only:
 | Capability model | Turns | QA accuracy | Mean `cited_map` |
 |------------------|------:|-------------|------------------|
 | `vllm:Inkling-2-Mini` | 224 | 0.817 | 0.448 |
-| `vllm:Qwen3.8-27B-NVFP4` | 224 | 0.799 | 0.461 |
 
-*`qwen3-embedding-4b` (vLLM, 2560) with `nvidia/llama-nemotron-rerank-vl-1b-v2`, judged by `Qwen3.8-27B` at `reasoning_effort: low`. The two rows differ only in `qa.model`, set as in the FRAMES v0.114.0 rows. No aborts. Median 6 s and 28 s per turn. Paired, neither accuracy (McNemar exact p = 0.58) nor `cited_map` (sign test p = 0.44) separates the models. Not comparable with the v0.74.0 rows, which used another reranker, judge and capability model.*
+*`qwen3-embedding-4b` (vLLM, 2560) with `nvidia/llama-nemotron-rerank-vl-1b-v2`, judged by `Qwen3.8-27B` at `reasoning_effort: low`. `qa.model` set as in the FRAMES Inkling-2-Mini row. No aborts. Median 6 s per turn.*
+
+On v0.117.0:
+
+| Mode | Capability model | Turns | QA accuracy | Mean `cited_map` |
+|------|------------------|------:|-------------|------------------|
+| Gold-prefix (`mtrag_clapnq`) | `vllm:Qwen4-35B-A3B-FP8` | 224 | 0.879 | 0.509 |
+| Live compacted (`mtrag_clapnq_live`) | `vllm:Qwen4-35B-A3B-FP8` | 224/224 scored | 0.817 micro / 0.820 macro | 0.468 |
+| Live uncompacted (`mtrag_clapnq_live_uncompacted`) | `vllm:Qwen4-35B-A3B-FP8` | 224/224 scored | 0.853 micro / 0.856 macro | 0.464 |
+
+*The embedder and reranker of the v0.114.0 rows, judged by `Qwen4-35B-A3B-FP8` at `reasoning_effort: low`, so self-judged. `max_tokens` 32768, temperature 1.0, `reasoning_effort: high`. No aborts. Gold-prefix median 5 s per turn. Live `cited_map` is the macro mean over the 208 eligible turns.*
 
 ## Methodology
 
@@ -317,7 +326,7 @@ A case sends all its judge calls at once, one of them per answer fact on Enterpr
 
 ### Faster judging with a System One model
 
-`evaluations.system_one` puts a [System One](https://typesafe.ai/blog/introducing-system-one-models-and-jev) model in front of the judge. It is optional and off by default, and the benchmarks on this page are judged by Qwen3.8 alone. A System One model returns a probability instead of generated text.
+`evaluations.system_one` puts a [System One](https://typesafe.ai/blog/introducing-system-one-models-and-jev) model in front of the judge. It is optional and off by default, and no benchmark on this page uses it. A System One model returns a probability instead of generated text.
 
 Each answer goes to the decision model first, with the question, the expected answer and the generated answer as its state and the rubric as its question. At a probability of 0.8 or more the answer passes, and below 0.2 it fails, with no call to the judge. The judge in `evaluations.judge` decides everything in between, every case the endpoint fails on, and gold-prefix conversation cases. Live conversation runs do not use the model, and say so when the block is set. The run asks the model the judge's question before the first case and stops if it does not answer.
 
