@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.117.0] - 2026-12-10
+
 ### Added
 
 - `evaluations run --rejudge FILE` judges the answers stored in a result file again, running no capability.
@@ -3469,7 +3471,8 @@ Existing documents without DoclingDocument data will work but won't have provena
 
 - Initial version tracking
 
-[Unreleased]: https://github.com/ggozad/haiku.rag/compare/0.116.0...HEAD
+[Unreleased]: https://github.com/ggozad/haiku.rag/compare/0.117.0...HEAD
+[0.117.0]: https://github.com/ggozad/haiku.rag/compare/0.116.0...0.117.0
 [0.116.0]: https://github.com/ggozad/haiku.rag/compare/0.115.0...0.116.0
 [0.115.0]: https://github.com/ggozad/haiku.rag/compare/0.114.1...0.115.0
 [0.114.1]: https://github.com/ggozad/haiku.rag/compare/0.114.0...0.114.1
