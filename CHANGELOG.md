@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- A [Deploy on Floo](https://ggozad.github.io/haiku.rag/floo/) guide: the web app hosted with the frontend behind Floo sign-in, the other services private, LanceDB and documents on object storage, and the ingester queue on managed Postgres.
+
 ## [0.117.0] - 2026-12-10
 
 ### Added

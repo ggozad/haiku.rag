@@ -7,6 +7,8 @@ The web app is a browser interface to a haiku.rag knowledge base. In it you ask 
 !!! warning "No authentication"
     The app has no authentication, and the frontend adds `INGESTER_TOKEN` to every request it forwards to the ingester. Anyone who reaches the frontend reads every configured database and can refresh the ingester's sources, retry or cancel its jobs, and edit or delete documents. The Compose files publish the ports on `127.0.0.1` only. To serve the app beyond the local machine, put the frontend behind a reverse proxy that authenticates users.
 
+[Deploy on Floo](floo.md) covers one hosted form of that arrangement: the frontend public behind Floo sign-in, the backend, ingester and docling-serve private, with object storage and managed Postgres in place of the local volumes.
+
 ## Set it up
 
 The app runs with Docker Compose from the `app/` directory of the repository, on published images: `ghcr.io/ggozad/haiku.rag-app-backend`, `ghcr.io/ggozad/haiku.rag-app-frontend` and `ghcr.io/ggozad/haiku.rag-slim` for the ingester. Releases from 0.105.0 publish them. Copy the two example files:

@@ -43,6 +43,7 @@ nav = [
             { "Queue and attribution" = "ingester/queue.md" },
         ] },
         { MCP = "mcp.md" },
+        { "Deploy on Floo" = "floo.md" },
         { "Remote processing" = "remote-processing.md" },
     ] },
     { Develop = [
