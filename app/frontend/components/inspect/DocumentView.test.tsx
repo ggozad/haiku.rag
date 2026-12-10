@@ -49,7 +49,7 @@ const chunk = (n: number) => ({
 	id: `c${n}`,
 	order: n,
 	content: `Chunk ${n} text`,
-	metadata: { page_numbers: [1] },
+	metadata: n === 1 ? { time_range: [4.48, 10.001] } : { page_numbers: [1] },
 });
 
 let requested: string[];
@@ -58,7 +58,11 @@ let scrolled: string[];
 function serve(
 	documentId: string,
 	metadata: Record<string, unknown> = {},
-	original: { sha256: string; pdf: boolean } | null = {
+	original: {
+		sha256: string;
+		pdf: boolean;
+		recording?: { type: string; video: boolean };
+	} | null = {
 		sha256: "m",
 		pdf: true,
 	},
@@ -124,6 +128,7 @@ function serve(
 						caption: null,
 						description: null,
 						page_numbers: [],
+						time_range: [10, 10.001],
 						chunk_id: "c9",
 					},
 				],
@@ -152,6 +157,7 @@ beforeEach(() => {
 afterEach(() => {
 	cleanup();
 	vi.unstubAllGlobals();
+	vi.restoreAllMocks();
 });
 
 const reads = (suffix: string) =>
@@ -190,6 +196,7 @@ describe("DocumentView", () => {
 		render(<Stateful source="alpha" documentId="d1" onOpenChunk={opened} />);
 		await user.click(screen.getByRole("tab", { name: "Chunks" }));
 		await screen.findByText("Chunk 0 text");
+		expect(screen.getByText("00:00:04-00:00:10")).toBeTruthy();
 		await user.click(screen.getByRole("button", { name: "Next" }));
 		await screen.findByText("Chunk 50 text");
 		expect(screen.getByText(/51–100 of/)).toBeTruthy();
@@ -258,12 +265,41 @@ describe("DocumentView", () => {
 		);
 	});
 
+	it("plays a recording as its original", async () => {
+		vi.spyOn(HTMLMediaElement.prototype, "canPlayType").mockReturnValue(
+			"maybe",
+		);
+		vi.stubGlobal(
+			"fetch",
+			serve(
+				"d1",
+				{},
+				{
+					sha256: "s",
+					pdf: false,
+					recording: { type: "audio/mpeg", video: false },
+				},
+			),
+		);
+		const user = userEvent.setup();
+		render(<Stateful source="alpha" documentId="d1" onOpenChunk={() => {}} />);
+		await user.click(screen.getByRole("tab", { name: "Original document" }));
+
+		const player = await screen.findByLabelText("Recording");
+		expect(player.tagName).toBe("AUDIO");
+		expect(player.getAttribute("src")).toBe(
+			"/api/backend/api/inspect/alpha/documents/d1/original?sha256=s",
+		);
+		expect(openPdf).not.toHaveBeenCalled();
+	});
+
 	it("lists the pictures, saying when one has no caption", async () => {
 		const opened = vi.fn();
 		const user = userEvent.setup();
 		render(<Stateful source="alpha" documentId="d1" onOpenChunk={opened} />);
 		await user.click(screen.getByRole("tab", { name: "Pictures" }));
 		await screen.findByText("No caption or description.");
+		expect(screen.getByText("00:00:10")).toBeTruthy();
 		await user.click(screen.getByRole("button", { name: "Open its chunk" }));
 		expect(opened).toHaveBeenCalledWith("c9");
 	});
