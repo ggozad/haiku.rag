@@ -34,15 +34,16 @@ search:
 qa:
   model:
     provider: openai
-    name: Inferact/Qwen3.8-27B-NVFP4
+    name: Qwen/Qwen4-35B-A3B-FP8
     base_url: http://vllm:11439/v1
     max_tokens: 32768
-    temperature: 0.6
+    temperature: 1.0
     extra_body:
+      top_p: 0.95
+      top_k: 20
+      min_p: 0
       chat_template_kwargs:
-        # qwen3.8 defaults to xhigh, which spends the output budget
-        # deliberating and truncates the answer. low | medium | xhigh.
-        reasoning_effort: low
+        reasoning_effort: high
 
 sandbox:
   code_timeout: 120
@@ -51,7 +52,7 @@ evaluations:
   judge_max_concurrency: 4
   judge:
     provider: openai
-    name: Inferact/Qwen3.8-27B-NVFP4
+    name: Qwen/Qwen4-35B-A3B-FP8
     base_url: http://vllm:11439/v1
     temperature: 0.6
     max_tokens: 16384
