@@ -24,16 +24,16 @@ Its headline score is the mean over questions of correctness × completeness: co
 
 | Capability model | Cases | QA accuracy | Mean completeness | Mean `erb_score` | Mean `cited_map` |
 |------------------|------:|-------------|-------------------|------------------|------------------|
+| `Inkling-2-Mini` | 500 | 0.908 | 0.907 | 0.889 | 0.860 |
 | `Qwen4-35B-A3B-FP8` | 500 | 0.892 | 0.896 | 0.867 | 0.854 |
-| `Inkling-2-Mini` | 500 | 0.882 | 0.886 | 0.858 | 0.780 |
 | `Muse-Glimmer-30B-NVFP4-W4A4` | 500 | 0.828 | 0.827 | 0.791 | 0.699 |
 | `gemma-4-26B-A4B-it-FP8-Dynamic` | 500 | 0.642 | 0.667 | 0.588 | 0.489 |
 
 *v0.101.0, `google/embeddinggemma-2` (768, question-answering prefixes, served through sentence-transformers in fp32) with `nvidia/llama-nemotron-rerank-vl-1b-v2`, `search.limit` 10, `sandbox.code_timeout` 120, all judged by `Qwen3.8-27B` at `reasoning_effort: low`. Aborted cases count as failures, and completeness, `erb_score` and `cited_map` count them as 0. Muse-Glimmer: `max_tokens` 16384, `reasoning_strength: high`, 14 aborts (6 past its 131,072-token context, 7 on tool calls that kept failing validation, 1 past `max_tokens`), median 37 s. Over the 486 cases it finished, its accuracy is 0.852. Gemma 4: `max_tokens` 8192, no thinking, 6 aborts, median 6 s, about one search per question. The database has an IVF_PQ vector index.*
 
-*Inkling-2-Mini ran on v0.113.0 with the same embedder, reranker, search settings, sandbox timeout and judge, and the same counting of aborts. The other rows ran on v0.101.0. vLLM nightly 0.34.1, 262,144-token context, fp8 KV cache, DSpark speculative decoding. `max_tokens` 32768, no temperature or reasoning setting, 1 abort past its context window, median 85 s per case.*
-
 *Qwen4 ran on v0.117.0 with the same reranker, search settings and sandbox timeout, `google/embeddinggemma-2` served by vLLM, and judged by `Qwen4-35B-A3B-FP8` at `reasoning_effort: low`, so self-judged. `max_tokens` 32768, temperature 1.0, `reasoning_effort: high`, no aborts, median 9 s per case.*
+
+*Inkling-2-Mini ran on v0.117.0 with the stack and judge of the Qwen4 row. vLLM nightly 0.34.1, 262,144-token context, fp8 KV cache, DSpark speculative decoding. `max_tokens` 32768, no temperature or reasoning setting, no aborts, median 22 s per case.*
 
 #### Leaderboard
 
@@ -83,9 +83,12 @@ Two approaches are measured:
 | Capability model | Cases | QA accuracy | Mean `cited_map` |
 |------------------|------:|-------------|------------------|
 | `vllm:Qwen4-35B-A3B-FP8` | 3045 | 0.9681 | 0.9888 |
+| `vllm:Inkling-2-Mini` | 3045 | 0.9652 | 0.9892 |
 | `vllm:Muse-Glimmer-30B-NVFP4-W4A4` | 3045 | 0.9620 | 0.9847 |
 
 *Qwen4: v0.117.0, the reranked retrieval stack above, judged by `Qwen4-35B-A3B-FP8` at `reasoning_effort: low`, so self-judged. `max_tokens` 32768, temperature 1.0, `reasoning_effort: high`. No aborts and no unjudged cases. Median 6.4 s per case.*
+
+*Inkling-2-Mini: v0.117.0 with the stack and judge of the Qwen4 row. `max_tokens` 32768, no temperature or reasoning setting. No aborts and no unjudged cases. Median 9.2 s per case.*
 
 *Muse-Glimmer: v0.88.0 with the same stack, judged by `Qwen3.8-27B` at `reasoning_effort: low`, `chat_template_kwargs.reasoning_strength: high`. Accuracy is over 3028 judged cases of 3045. The other 17 failed when the search tool exhausted its retry limit. Counting the unjudged as failures gives 0.9566. Mean 26.15 s per case.*
 
@@ -162,12 +165,12 @@ Gold sets span 2 to 23 articles, more than a result window holds or an answer ci
 | Capability model | Cases | QA accuracy | Mean `cited_map` |
 |------------------|------:|-------------|------------------|
 | `vllm:Qwen4-35B-A3B-FP8` | 822 | 0.9063 | 0.7930 |
-| `vllm:Inkling-2-Mini` | 822 | 0.9088 | 0.8001 |
+| `vllm:Inkling-2-Mini` | 822 | 0.9015 | 0.8089 |
 | `vllm:Muse-Glimmer-30B-NVFP4-W4A4` | 822 | 0.8938 | 0.7342 |
 
 *Qwen4: v0.117.0, `nvidia/llama-nemotron-embed-vl-1b-v2` (vLLM, 2048) with `nvidia/llama-nemotron-rerank-vl-1b-v2`, judged by `Qwen4-35B-A3B-FP8` at `reasoning_effort: low`, so self-judged. `max_tokens` 32768, temperature 1.0, `reasoning_effort: high`. No aborts and no unjudged cases. Median 7.5 s per case.*
 
-*Inkling-2-Mini: v0.114.0 with the same embedder and reranker, judged by `Qwen3.8-27B` at `reasoning_effort: low`. `max_tokens` 32768, no temperature or reasoning setting, no unjudged cases, median 29 s per case.*
+*Inkling-2-Mini: v0.117.0 with the stack and judge of the Qwen4 row. `max_tokens` 32768, no temperature or reasoning setting. No aborts and no unjudged cases. Median 11.7 s per case.*
 
 *Muse-Glimmer: v0.88.0 with the same embedder and reranker, judged by `Qwen3.8-27B` at `reasoning_effort: low`, `chat_template_kwargs.reasoning_strength: high`. Accuracy is over 810 judged cases of 822. The other 12 failed when the search tool exhausted its retry limit. Counting the unjudged as failures gives 0.8808. Mean 62.56 s per case.*
 
@@ -193,7 +196,7 @@ Comparable with [IBM's published results](https://github.com/IBM/mt-rag-benchmar
 | Elser (IBM) | rewrite | 0.52 | 0.64 | 0.48 | 0.54 |
 | `haiku.rag` | rewrite | 0.531 | 0.660 | 0.500 | 0.555 |
 
-*v0.117.0, `qwen3-embedding-4b` (vLLM, 2560) with `nvidia/llama-nemotron-rerank-vl-1b-v2`, the stack of the v0.114.0 and v0.117.0 QA rows.*
+*v0.117.0, `qwen3-embedding-4b` (vLLM, 2560) with `nvidia/llama-nemotron-rerank-vl-1b-v2`, the stack of the v0.117.0 QA rows.*
 
 #### QA accuracy and citation retrieval
 
@@ -216,14 +219,6 @@ The two live arms replay the same 224 turns and differ only in compaction:
 
 Compaction cut input tokens per request by 44.9%. Of the 18 turns where the arms disagree, 14 pass only compacted (McNemar exact p = 0.031, paired difference +4.5 points, 95% CI +0.8 to +8.1). The gold-prefix arm's refusal precision and recall are 0.24 and 0.44.
 
-On v0.114.0, gold-prefix only:
-
-| Capability model | Turns | QA accuracy | Mean `cited_map` |
-|------------------|------:|-------------|------------------|
-| `vllm:Inkling-2-Mini` | 224 | 0.817 | 0.448 |
-
-*`qwen3-embedding-4b` (vLLM, 2560) with `nvidia/llama-nemotron-rerank-vl-1b-v2`, judged by `Qwen3.8-27B` at `reasoning_effort: low`. `qa.model` set as in the FRAMES Inkling-2-Mini row. No aborts. Median 6 s per turn.*
-
 On v0.117.0:
 
 | Mode | Capability model | Turns | QA accuracy | Mean `cited_map` |
@@ -231,8 +226,11 @@ On v0.117.0:
 | Gold-prefix (`mtrag_clapnq`) | `vllm:Qwen4-35B-A3B-FP8` | 224 | 0.879 | 0.509 |
 | Live compacted (`mtrag_clapnq_live`) | `vllm:Qwen4-35B-A3B-FP8` | 224/224 scored | 0.817 micro / 0.820 macro | 0.468 |
 | Live uncompacted (`mtrag_clapnq_live_uncompacted`) | `vllm:Qwen4-35B-A3B-FP8` | 224/224 scored | 0.853 micro / 0.856 macro | 0.464 |
+| Gold-prefix (`mtrag_clapnq`) | `vllm:Inkling-2-Mini` | 224 | 0.826 | 0.478 |
+| Live compacted (`mtrag_clapnq_live`) | `vllm:Inkling-2-Mini` | 224/224 scored | 0.830 micro / 0.836 macro | 0.463 |
+| Live uncompacted (`mtrag_clapnq_live_uncompacted`) | `vllm:Inkling-2-Mini` | 224/224 scored | 0.817 micro / 0.821 macro | 0.468 |
 
-*The embedder and reranker of the v0.114.0 rows, judged by `Qwen4-35B-A3B-FP8` at `reasoning_effort: low`, so self-judged. `max_tokens` 32768, temperature 1.0, `reasoning_effort: high`. No aborts. Gold-prefix median 5 s per turn. Live `cited_map` is the macro mean over the 208 eligible turns.*
+*`qwen3-embedding-4b` (vLLM, 2560) with `nvidia/llama-nemotron-rerank-vl-1b-v2`, judged by `Qwen4-35B-A3B-FP8` at `reasoning_effort: low`. Live `cited_map` is the macro mean over the 208 eligible turns. Qwen4 is self-judged: `max_tokens` 32768, temperature 1.0, `reasoning_effort: high`, no aborts, gold-prefix median 5 s per turn. Inkling-2-Mini: `max_tokens` 32768, no temperature or reasoning setting, no aborts, gold-prefix median 5 s per turn.*
 
 ## Methodology
 
