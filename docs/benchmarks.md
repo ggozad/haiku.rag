@@ -116,13 +116,21 @@ Two approaches are measured:
 
 [T²-RAGBench](https://huggingface.co/datasets/G4KMU/t2-ragbench) turns financial-report QA into context-independent questions with short numeric answers and one gold document each. The FinQA subset is 2,789 single-page PDFs and 8,281 questions. QA is scored by numeric match, not by a judge: `NumberMatchEvaluator` compares the numbers on the answer's `ANSWER:` line with the gold value within relative tolerance 0.01, ignoring sign and accepting ×100 and ×1000 scale differences in either direction.
 
+#### Retrieval (MAP)
+
+| Embedding Model      | Reranker                                | Cases | MAP    |
+|----------------------|-----------------------------------------|------:|-------:|
+| `qwen3-embedding:4b` | `nvidia/llama-nemotron-rerank-vl-1b-v2` |  8281 | 0.9275 |
+
+*v0.117.0, the stack of the Qwen4 QA row below.*
+
 #### QA accuracy and citation retrieval
 
-| Embedding Model      | Reranker               | Capability model             | Cases | QA accuracy | Mean `cited_map` |
-|----------------------|------------------------|------------------------------|------:|-------------|------------------|
-| `qwen3-embedding:4b` | `mxbai-rerank-base-v2` | `vllm:Qwen3.6-35B-A3B-NVFP4` |  7939 | 0.77        | 0.78             |
+| Embedding Model      | Reranker                                | Capability model             | Cases | QA accuracy | Mean `cited_map` |
+|----------------------|-----------------------------------------|------------------------------|------:|-------------|------------------|
+| `qwen3-embedding:4b` | `nvidia/llama-nemotron-rerank-vl-1b-v2` | `vllm:Qwen4-35B-A3B-FP8`     |  8281 | 0.7671      | 0.9396           |
 
-*v0.55.0, `qwen3-embedding:4b` (vLLM, 2560) with `mxbai-rerank-base-v2`. 341 of 8281 cases produced no answer, and accuracy and `cited_map` are over the 7939 scored. Mean 16.0 s per case.*
+*v0.117.0, `qwen3-embedding:4b` (vLLM, 2560). `max_tokens` 32768, temperature 1.0, `reasoning_effort: high`. No cases without an answer. Median 3.3 s per case.*
 
 ## HotpotQA
 
@@ -130,21 +138,27 @@ Two approaches are measured:
 
 #### Retrieval (MAP)
 
-| Embedding Model      | Reranker            | Cases | MAP    |
-|----------------------|---------------------|------:|-------:|
-| `qwen3-embedding:4b` | `Qwen3-Reranker-4B` |  7405 | 0.8202 |
-| `qwen3-embedding:4b` | none                |  7405 | 0.6995 |
+| Embedding Model      | Reranker                                | Cases | MAP    |
+|----------------------|-----------------------------------------|------:|-------:|
+| `qwen3-embedding:4b` | `nvidia/llama-nemotron-rerank-vl-1b-v2` |  7405 | 0.8737 |
+| `qwen3-embedding:4b` | `Qwen3-Reranker-4B`                     |  7405 | 0.8202 |
+| `qwen3-embedding:4b` | none                                    |  7405 | 0.6995 |
+
+*The Nemotron row: v0.117.0, the stack of the Qwen4 QA row below. The other rows: v0.66.0.*
 
 Hybrid search usually ranks the first-hop document first. The second-hop document often needs the reranker to reach the result window.
 
 #### QA accuracy and citation retrieval
 
-| Capability model             | Reranker            | QA accuracy | Mean `cited_map` |
-|------------------------------|---------------------|-------------|------------------|
-| `vllm:Gemma-4-26B-A4B-NVFP4` | `Qwen3-Reranker-4B` | 0.85        | 0.80             |
-| `vllm:Gemma-4-26B-A4B-NVFP4` | none                | 0.83        | 0.75             |
+| Capability model             | Reranker                                | QA accuracy | Mean `cited_map` |
+|------------------------------|-----------------------------------------|-------------|------------------|
+| `vllm:Qwen4-35B-A3B-FP8`     | `nvidia/llama-nemotron-rerank-vl-1b-v2` | 0.9565      | 0.9321           |
+| `vllm:Gemma-4-26B-A4B-NVFP4` | `Qwen3-Reranker-4B`                     | 0.85        | 0.80             |
+| `vllm:Gemma-4-26B-A4B-NVFP4` | none                                    | 0.83        | 0.75             |
 
-*v0.66.0, `qwen3-embedding:4b` (vLLM, 2560), judged by `vllm:Qwen3.6-35B-A3B-NVFP4`, 7,405 cases. Without a reranker, `cited_map` (0.75) exceeds retrieval MAP (0.70): the capability searches several times and recovers second-hop documents one query misses.*
+*Qwen4: v0.117.0, `qwen3-embedding:4b` (vLLM, 2560), judged by `Qwen4-35B-A3B-FP8` at `reasoning_effort: low`, so self-judged. `max_tokens` 32768, temperature 1.0, `reasoning_effort: high`. 7,405 cases, no aborts and no unjudged cases. Median 3.0 s per case.*
+
+*Gemma 4: v0.66.0, `qwen3-embedding:4b` (vLLM, 2560), judged by `vllm:Qwen3.6-35B-A3B-NVFP4`, 7,405 cases. Without a reranker, `cited_map` (0.75) exceeds retrieval MAP (0.70): the capability searches several times and recovers second-hop documents one query misses.*
 
 ## FRAMES
 

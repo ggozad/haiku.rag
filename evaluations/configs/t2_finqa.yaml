@@ -1,5 +1,5 @@
 # Reference config for the `t2_finqa` pre-built evaluation database.
-# T²-RAGBench (FinQA) financial QA, scored by exact numeric match.
+# T²-RAGBench (FinQA) financial QA, scored by numeric match.
 # No `evaluations.judge` block: the spec sets `NumberMatchEvaluator`, which
 # replaces the evaluator list, so no LLM judge is constructed for this dataset.
 # Run: evaluations run t2_finqa --skip-db --config configs/t2_finqa.yaml
@@ -25,19 +25,22 @@ processing:
 reranking:
   model:
     provider: vllm
-    name: Qwen/Qwen3-Reranker-4B
-    base_url: http://vllm:11455
+    name: nvidia/llama-nemotron-rerank-vl-1b-v2
+    base_url: http://vllm:11434
 
 qa:
   model:
     provider: openai
-    name: RedHatAI/Qwen3.6-35B-A3B-NVFP4
-    base_url: http://vllm:11430/v1
-    temperature: 0.3
-    max_tokens: 16384
+    name: Qwen/Qwen4-35B-A3B-FP8
+    base_url: http://vllm:11439/v1
+    max_tokens: 32768
+    temperature: 1.0
     extra_body:
+      top_p: 0.95
+      top_k: 20
+      min_p: 0
       chat_template_kwargs:
-        enable_thinking: true
+        reasoning_effort: high
 
 prompts:
   domain_preamble: |
