@@ -158,7 +158,7 @@ filterwarnings = [
     "error",
     "ignore::UserWarning",
     "ignore::DeprecationWarning",
-    # rapidocr and google-genai ship invalid escapes in string literals, which
+    # rapidocr ships invalid escapes in string literals, which
     # beartype's import hook compiles. Python 3.14 puts the escape first in the
     # message, hence the leading ".*".
     "ignore:.*invalid escape sequence:SyntaxWarning",
