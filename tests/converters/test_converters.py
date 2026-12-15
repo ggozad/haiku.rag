@@ -265,21 +265,12 @@ def create_mock_docling_document(name: str = "test") -> dict:
     }
 
 
-def create_async_workflow_zip_mocks(
+def create_async_workflow_mocks(
     doc_json: dict,
-    artifacts: dict[str, bytes] | None = None,
-    task_id: str = "test-task-zip",
+    task_id: str = "test-task",
 ) -> tuple[Mock, Mock, Mock]:
-    """Mock responses for the ``target_type=zip`` async workflow.
-
-    Builds a real zip in memory containing the document JSON at the archive
-    root and each ``artifacts[name] = bytes`` entry under ``artifacts/<name>``.
-    The result response exposes the zip via ``.content`` (raw bytes) so the
-    converter's zip-parsing path is exercised end-to-end.
-    """
-    import io
+    """Mock submit, poll and result responses, the result carrying ``doc_json``."""
     import json as _json
-    import zipfile
 
     submit_response = Mock()
     submit_response.status_code = 200
@@ -291,15 +282,11 @@ def create_async_workflow_zip_mocks(
     poll_response.json.return_value = {"task_id": task_id, "task_status": "success"}
     poll_response.raise_for_status = Mock()
 
-    buf = io.BytesIO()
-    with zipfile.ZipFile(buf, mode="w") as zf:
-        zf.writestr(f"{doc_json.get('name', 'document')}.json", _json.dumps(doc_json))
-        for filename, blob in (artifacts or {}).items():
-            zf.writestr(f"artifacts/{filename}", blob)
-
     result_response = Mock()
     result_response.status_code = 200
-    result_response.content = buf.getvalue()
+    result_response.content = _json.dumps(
+        {"document": {"json_content": doc_json}, "status": "success", "errors": []}
+    ).encode()
     result_response.raise_for_status = Mock()
 
     return submit_response, poll_response, result_response
@@ -307,9 +294,9 @@ def create_async_workflow_zip_mocks(
 
 @pytest.fixture
 def serve_http():
-    """Patch httpx.AsyncClient to serve one zip workflow and yield the client mock."""
+    """Patch httpx.AsyncClient to serve one conversion and yield the client mock."""
     doc_json = create_mock_docling_document("test")
-    submit_resp, poll_resp, result_resp = create_async_workflow_zip_mocks(doc_json)
+    submit_resp, poll_resp, result_resp = create_async_workflow_mocks(doc_json)
     with patch("httpx.AsyncClient") as mock_client_class:
         mock_client = AsyncMock()
         mock_client.post = AsyncMock(return_value=submit_resp)
@@ -320,11 +307,8 @@ def serve_http():
         yield mock_client
 
 
-async def test_parse_zip_runs_off_event_loop_thread():
-    """_parse_zip_to_docling does zip decompress, per-image base64 re-encoding,
-    and DoclingDocument.model_validate — all synchronous and CPU-heavy. It must
-    run off the event-loop thread, or it stalls every other worker's coroutine.
-    Capture the thread it runs on and assert it is not the event-loop thread."""
+async def test_parse_result_runs_off_event_loop_thread():
+    """The converter decodes and validates a result off the event-loop thread."""
     import threading
 
     config = AppConfig()
@@ -332,25 +316,22 @@ async def test_parse_zip_runs_off_event_loop_thread():
     converter = get_converter(config)
     assert isinstance(converter, DoclingServeConverter)
 
-    converter.client.submit_and_poll_zip = AsyncMock(return_value=b"zip-bytes")
+    converter.client.submit_and_poll = AsyncMock(return_value=b"{}")
 
     event_loop_thread = threading.current_thread()
     called_from: list[threading.Thread] = []
 
-    def spy(zip_bytes, name):
+    def spy(body, name):
         called_from.append(threading.current_thread())
         return Mock()
 
-    converter._parse_zip_to_docling = spy  # type: ignore[method-assign]
+    converter._parse_result = spy  # type: ignore[method-assign]
 
     files = {"files": ("doc.pdf", b"pdf", "application/octet-stream")}
     await converter._make_request(files, "doc.pdf")
 
-    assert called_from, "_parse_zip_to_docling was never called"
-    assert called_from[0] is not event_loop_thread, (
-        "_parse_zip_to_docling ran on the event-loop thread; it must be "
-        "dispatched via asyncio.to_thread"
-    )
+    assert called_from, "_parse_result was never called"
+    assert called_from[0] is not event_loop_thread
 
 
 class TestTextFileHandler:
@@ -2029,8 +2010,8 @@ class TestDoclingServeConverter:
         assert data["images_scale"] == "3.0"
         assert data["include_images"] == "true"
         assert data["include_page_images"] == "false"
-        assert data["image_export_mode"] == "referenced"
-        assert data["target_type"] == "zip"
+        assert data["image_export_mode"] == "embedded"
+        assert "target_type" not in data
 
     async def test_ocr_engine_passed_to_api(self, config, serve_http):
         """Test that ocr_engine is passed to docling-serve API."""
@@ -2042,97 +2023,6 @@ class TestDoclingServeConverter:
         call_kwargs = serve_http.post.call_args.kwargs
         data = call_kwargs["data"]
         assert data["ocr_engine"] == "rapidocr"
-
-    def test_parse_zip_rehydrates_picture_uri(self, config):
-        """Zip path inlines artifact bytes as data: URIs on every PictureItem.image,
-        pictures sharing an artifact included.
-
-        target_type=zip mode emits the URI as ``artifacts/<filename>`` — the
-        same string we use to read the entry out of the archive.
-        """
-        import base64
-        import io
-        import json as _json
-        import zipfile
-
-        converter = DoclingServeConverter(config)
-
-        doc_json = create_mock_docling_document("test")
-        doc_json["pictures"] = [
-            {
-                "self_ref": f"#/pictures/{i}",
-                "parent": {"cref": "#/body"},
-                "children": [],
-                "content_layer": "body",
-                "label": "picture",
-                "prov": [],
-                "captions": [],
-                "references": [],
-                "footnotes": [],
-                "annotations": [],
-                "image": {
-                    "mimetype": "image/png",
-                    "dpi": 144,
-                    "size": {"width": 1.0, "height": 1.0},
-                    "uri": "artifacts/image_000000_test.png",
-                },
-            }
-            for i in range(2)
-        ]
-        fake_png = b"\x89PNG\r\n\x1a\nfake-bytes-for-test"
-
-        buf = io.BytesIO()
-        with zipfile.ZipFile(buf, mode="w") as zf:
-            zf.writestr("test.json", _json.dumps(doc_json))
-            zf.writestr("artifacts/image_000000_test.png", fake_png)
-
-        doc = converter._parse_zip_to_docling(buf.getvalue(), "test")
-
-        assert len(doc.pictures) == 2
-        for picture in doc.pictures:
-            assert picture.image is not None
-            uri = str(picture.image.uri)
-            assert uri.startswith("data:image/png;base64,")
-            decoded = base64.b64decode(uri.split(",", 1)[1])
-            assert decoded == fake_png
-
-    def test_parse_zip_leaves_unknown_artifact_uri_unchanged(self, config):
-        """If a PictureItem references an artifact that is not in the zip,
-        the URI is left as-is (no crash, no truncation)."""
-        import io
-        import json as _json
-        import zipfile
-
-        converter = DoclingServeConverter(config)
-        doc_json = create_mock_docling_document("test")
-        doc_json["pictures"] = [
-            {
-                "self_ref": "#/pictures/0",
-                "parent": {"cref": "#/body"},
-                "children": [],
-                "content_layer": "body",
-                "label": "picture",
-                "prov": [],
-                "captions": [],
-                "references": [],
-                "footnotes": [],
-                "annotations": [],
-                "image": {
-                    "mimetype": "image/png",
-                    "dpi": 144,
-                    "size": {"width": 1.0, "height": 1.0},
-                    "uri": "artifacts/missing.png",
-                },
-            }
-        ]
-
-        buf = io.BytesIO()
-        with zipfile.ZipFile(buf, mode="w") as zf:
-            zf.writestr("test.json", _json.dumps(doc_json))
-
-        doc = converter._parse_zip_to_docling(buf.getvalue(), "test")
-        assert doc.pictures[0].image is not None
-        assert str(doc.pictures[0].image.uri) == str(Path("artifacts/missing.png"))
 
     async def test_dotfile_uploads_with_detectable_name(self, converter, serve_http):
         """docling-serve runs the same format detection on the uploaded
@@ -2276,8 +2166,8 @@ class TestDoclingServeConverterPictureDescription:
 
         assert data["do_picture_description"] == "true"
         assert data["include_images"] == "true"
-        assert data["image_export_mode"] == "referenced"
-        assert data["target_type"] == "zip"
+        assert data["image_export_mode"] == "embedded"
+        assert "target_type" not in data
         assert "picture_description_api" in data
 
         api_config = json.loads(data["picture_description_api"])
@@ -2384,14 +2274,17 @@ class TestDoclingServeConverterIntegration:
 
     @pytest.mark.vcr()
     async def test_convert_mathml_real_service(self, converter, tmp_path):
-        """docling-serve reports an XML dialect it refuses as an internal error."""
+        """docling-serve refuses an XML dialect it does not recognise, naming the file."""
         source = tmp_path / "equation-1.xml"
         source.write_text(
             '<math xmlns="http://www.w3.org/1998/Math/MathML"><mi>x</mi></math>',
             encoding="utf-8",
         )
 
-        with pytest.raises(ValueError, match="Internal processing error") as exc:
+        with pytest.raises(
+            ValueError,
+            match="failed to convert equation-1.xml: File format not allowed",
+        ) as exc:
             await converter.convert_file(source)
 
         assert not isinstance(exc.value, ConversionFailedError)
@@ -2462,9 +2355,9 @@ class TestDoclingServeConverterIntegration:
         assert len(doc.export_to_markdown().strip()) > 100
 
 
-class TestDoclingServeZipParsing:
-    """_parse_zip_to_docling decodes the target_type=zip payload. These drive
-    its branches directly — no docling-serve instance involved."""
+class TestDoclingServeResultParsing:
+    """_parse_result decodes a conversion result. These drive its branches
+    directly, with no docling-serve instance involved."""
 
     @pytest.fixture
     def converter(self):
@@ -2475,15 +2368,18 @@ class TestDoclingServeZipParsing:
         return conv
 
     @staticmethod
-    def _zip(entries: dict[str, bytes]) -> bytes:
-        import io
-        import zipfile
+    def _result(
+        doc_json: dict | None, status: str = "success", errors: list | None = None
+    ) -> bytes:
+        import json as _json
 
-        buf = io.BytesIO()
-        with zipfile.ZipFile(buf, mode="w") as zf:
-            for name, blob in entries.items():
-                zf.writestr(name, blob)
-        return buf.getvalue()
+        return _json.dumps(
+            {
+                "document": {"json_content": doc_json},
+                "status": status,
+                "errors": errors or [],
+            }
+        ).encode()
 
     @staticmethod
     def _doc_json(**extra) -> dict:
@@ -2499,15 +2395,30 @@ class TestDoclingServeZipParsing:
         base.update(extra)
         return base
 
-    def test_raises_without_top_level_json(self, converter):
-        blob = self._zip({"artifacts/image.png": b"png"})
+    def test_raises_on_a_failed_document(self, converter):
+        """A failed document raises with its error messages, even with content."""
+        body = self._result(
+            self._doc_json(),
+            status="failure",
+            errors=[{"error_message": "unreadable"}, {"error_message": "page 3"}],
+        )
 
-        with pytest.raises(ValueError, match="no top-level JSON document"):
-            converter._parse_zip_to_docling(blob, "doc.pdf")
+        with pytest.raises(
+            ValueError, match=r"failed to convert doc.pdf: unreadable; page 3$"
+        ):
+            converter._parse_result(body, "doc.pdf")
+
+    def test_raises_without_a_document(self, converter):
+        """A successful status without content raises, naming no errors."""
+        with pytest.raises(ValueError, match=r"failed to convert doc.pdf$"):
+            converter._parse_result(self._result(None), "doc.pdf")
+
+    def test_partial_success_returns_the_document(self, converter):
+        body = self._result(self._doc_json(), status="partial_success")
+
+        assert converter._parse_result(body, "doc.pdf").name == "document"
 
     def test_picture_without_image_is_left_alone(self, converter):
-        import json as _json
-
         doc_json = self._doc_json(
             pictures=[
                 {
@@ -2518,15 +2429,12 @@ class TestDoclingServeZipParsing:
                 }
             ]
         )
-        blob = self._zip({"document.json": _json.dumps(doc_json).encode()})
 
-        doc = converter._parse_zip_to_docling(blob, "doc.pdf")
+        doc = converter._parse_result(self._result(doc_json), "doc.pdf")
 
         assert doc.pictures[0].image is None
 
-    def test_data_uri_image_is_passed_through(self, converter):
-        import json as _json
-
+    def test_embedded_picture_is_kept(self, converter):
         data_uri = "data:image/png;base64,aGVsbG8="
         doc_json = self._doc_json(
             pictures=[
@@ -2543,51 +2451,38 @@ class TestDoclingServeZipParsing:
                 }
             ]
         )
-        blob = self._zip({"document.json": _json.dumps(doc_json).encode()})
 
-        doc = converter._parse_zip_to_docling(blob, "doc.pdf")
+        doc = converter._parse_result(self._result(doc_json), "doc.pdf")
 
         assert str(doc.pictures[0].image.uri) == data_uri
 
-    def test_non_dict_page_entry_is_skipped_while_inlining(self, converter):
-        """A page entry that isn't an object must not blow up the image-inlining
-        loop with an AttributeError; it falls through to schema validation."""
-        import json as _json
-
+    def test_non_dict_page_entry_reaches_validation(self, converter):
+        """A page entry that is not an object fails schema validation, not the
+        page-image stripping."""
         from pydantic import ValidationError
 
         doc_json = self._doc_json(pages={"1": "not-a-page-object"})
-        blob = self._zip({"document.json": _json.dumps(doc_json).encode()})
 
         with pytest.raises(ValidationError):
-            converter._parse_zip_to_docling(blob, "doc.pdf")
+            converter._parse_result(self._result(doc_json), "doc.pdf")
 
     def test_a_page_image_in_the_response_is_dropped(self, converter):
-        import json as _json
-
-        page_image = {
-            "mimetype": "image/png",
-            "dpi": 72,
-            "size": {"width": 1, "height": 1},
-            "uri": "artifacts/page.png",
-        }
         doc_json = self._doc_json(
             pages={
                 "1": {
                     "page_no": 1,
                     "size": {"width": 1, "height": 1},
-                    "image": page_image,
+                    "image": {
+                        "mimetype": "image/png",
+                        "dpi": 72,
+                        "size": {"width": 1, "height": 1},
+                        "uri": "data:image/png;base64,aGVsbG8=",
+                    },
                 }
             }
         )
-        blob = self._zip(
-            {
-                "document.json": _json.dumps(doc_json).encode(),
-                "artifacts/page.png": b"page-image",
-            }
-        )
 
-        doc = converter._parse_zip_to_docling(blob, "doc.pdf")
+        doc = converter._parse_result(self._result(doc_json), "doc.pdf")
 
         assert doc.pages[1].image is None
 
@@ -2597,7 +2492,7 @@ class TestDoclingServeZipParsing:
 
     async def test_convert_text_plain_builds_document_locally(self, converter):
         """format="plain" never reaches the network."""
-        converter.client.submit_and_poll_zip = AsyncMock(
+        converter.client.submit_and_poll = AsyncMock(
             side_effect=AssertionError("must not call docling-serve")
         )
 

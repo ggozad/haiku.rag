@@ -6,6 +6,8 @@ tests — cycles persist for the lifetime of the process and would
 resume mid-rotation, breaking specific-order assertions.
 """
 
+import json
+
 import httpx
 import pytest
 
@@ -105,7 +107,7 @@ async def test_pending_task_is_polled_again(monkeypatch):
 
     result = await _poll(client)
 
-    assert result == {"done": True}
+    assert json.loads(result) == {"done": True}
     assert poll_count == 2
     assert delays == [1]
 
@@ -122,31 +124,6 @@ def test_round_robin_shared_across_fresh_clients():
 
     picks = [c1._pick_url(), c2._pick_url(), c3._pick_url(), c4._pick_url()]
     assert picks == [urls[0], urls[1], urls[2], urls[0]]
-
-
-async def test_zip_endpoint_uses_round_robin_too():
-    transport, seen = _scripted_transport(
-        {
-            "/v1/convert/file/async": httpx.Response(200, json={"task_id": "t"}),
-            "/v1/status/poll/t": httpx.Response(200, json={"task_status": "success"}),
-            "/v1/result/t": httpx.Response(200, content=b"zip-bytes"),
-        }
-    )
-    client = DoclingServeClient(
-        base_urls=["http://a:5001", "http://b:5001"], transport=transport
-    )
-    await client.submit_and_poll_zip(
-        endpoint="/v1/convert/file/async",
-        files={"file": ("x.md", b"x", "text/markdown")},
-        data={},
-    )
-    await client.submit_and_poll_zip(
-        endpoint="/v1/convert/file/async",
-        files={"file": ("x.md", b"x", "text/markdown")},
-        data={},
-    )
-    per_call = [seen[i : i + 3] for i in range(0, 6, 3)]
-    assert [triple[0] for triple in per_call] == ["a", "b"]
 
 
 def _failover_transport(
@@ -201,7 +178,7 @@ async def test_retryable_status_fails_over(status, failing, healthy):
     )
 
     result = await _poll(client)
-    assert result == {"ok": True}
+    assert json.loads(result) == {"ok": True}
     assert seen[0] == failing
     assert healthy in seen
 
@@ -335,7 +312,7 @@ async def test_retryable_failure_fails_over_and_trips_breaker():
 
     result = await _poll(client)
 
-    assert result == {"ok": True}
+    assert json.loads(result) == {"ok": True}
     assert seen[0] == "trip-a"
     assert seen[-3:] == ["trip-b", "trip-b", "trip-b"]
     assert client._breaker_for(trip_a).is_open

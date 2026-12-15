@@ -10,6 +10,7 @@
 - The `docling` extra requires `rapidocr>=3.10.0`, which depends on `opencv-python-headless` only. `uv.lock` no longer excludes `opencv-python`.
 - Markdown converted from a code file keeps the language on its fence (```` ```python ````).
 - Picture image bytes are stored unchanged from the `DoclingDocument`.
+- The `docling-serve` converter requests JSON with embedded pictures and reports document-level conversion errors.
 - `doctor`'s `fts_index_coverage` warns instead of failing on a missing full-text index or one covering no rows.
 
 ### Removed

@@ -5,7 +5,7 @@ import logging
 import time
 from asyncio import sleep
 from collections.abc import Awaitable, Callable
-from typing import Any, TypeVar
+from typing import Any
 
 import httpx
 
@@ -15,7 +15,6 @@ from haiku.rag.telemetry import logfire
 
 logger = logging.getLogger(__name__)
 
-_T = TypeVar("_T")
 
 # Statuses that mean "try again elsewhere" rather than "this request is bad".
 _RETRYABLE_STATUS = frozenset({408, 429})
@@ -141,9 +140,9 @@ class DoclingServeClient:
 
     async def _run_with_retry(
         self,
-        attempt: Callable[[httpx.AsyncClient, str], Awaitable[_T]],
+        attempt: Callable[[httpx.AsyncClient, str], Awaitable[bytes]],
         name: str,
-    ) -> _T:
+    ) -> bytes:
         """Run `attempt(client, base_url)` with bounded retry + failover.
 
         Each attempt runs the full submit → poll → fetch trio against one
@@ -208,11 +207,7 @@ class DoclingServeClient:
         headers: dict[str, str],
         name: str,
     ) -> str:
-        """Submit a task and poll until success. Returns the task_id.
-
-        Shared by submit_and_poll (JSON results) and submit_and_poll_zip
-        (binary zip results) — only the result-fetching step differs.
-        """
+        """Submit a task and poll until success. Returns the task_id."""
         submit_url = f"{base_url}{endpoint}"
         response = await client.post(
             submit_url,
@@ -247,8 +242,8 @@ class DoclingServeClient:
         files: dict[str, Any],
         data: dict[str, Any],
         name: str = "document",
-    ) -> dict[str, Any]:
-        """Submit a task and poll until completion; fetch result as JSON.
+    ) -> bytes:
+        """Submit a task, poll until completion and return the result body.
 
         Retries on a different instance when an instance crashes or returns
         5xx/overload (see `_run_with_retry`). Non-retryable httpx exceptions
@@ -256,34 +251,6 @@ class DoclingServeClient:
         (task failure / missing task_id) propagate so the ingester's pipeline
         classifier can route them (4xx → PermanentError, ValueError →
         TransientError for a whole-document retry).
-        """
-        headers = self._get_headers()
-
-        async def _attempt(client: httpx.AsyncClient, base_url: str) -> dict[str, Any]:
-            task_id = await self._submit_and_wait(
-                client, base_url, endpoint, files, data, headers, name
-            )
-            result_url = f"{base_url}/v1/result/{task_id}"
-            result_response = await client.get(result_url, headers=headers)
-            result_response.raise_for_status()
-            return result_response.json()
-
-        return await self._run_with_retry(_attempt, name)
-
-    async def submit_and_poll_zip(
-        self,
-        endpoint: str,
-        files: dict[str, Any],
-        data: dict[str, Any],
-        name: str = "document",
-    ) -> bytes:
-        """Submit a task and poll until completion; fetch result as raw bytes.
-
-        Used when the caller requested ``target_type=zip`` (e.g. to retrieve
-        picture image bytes that docling-serve only emits as referenced files
-        bundled into a zip archive). The submit/poll flow is identical to
-        ``submit_and_poll`` (including the retry + failover); only the
-        result-fetching step differs.
         """
         headers = self._get_headers()
 

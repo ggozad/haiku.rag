@@ -1,70 +1,69 @@
 interactions:
 - request:
     body: !!binary |
-      LS05ZjlmZmYzNmU5Mjc5NDIzMmI4MjA5M2VjYWZkOGM3OQ0KQ29udGVudC1EaXNwb3NpdGlvbjog
-      Zm9ybS1kYXRhOyBuYW1lPSJ0b19mb3JtYXRzIg0KDQpqc29uDQotLTlmOWZmZjM2ZTkyNzk0MjMy
-      YjgyMDkzZWNhZmQ4Yzc5DQpDb250ZW50LURpc3Bvc2l0aW9uOiBmb3JtLWRhdGE7IG5hbWU9InRh
-      cmdldF90eXBlIg0KDQp6aXANCi0tOWY5ZmZmMzZlOTI3OTQyMzJiODIwOTNlY2FmZDhjNzkNCkNv
-      bnRlbnQtRGlzcG9zaXRpb246IGZvcm0tZGF0YTsgbmFtZT0iZG9fb2NyIg0KDQp0cnVlDQotLTlm
-      OWZmZjM2ZTkyNzk0MjMyYjgyMDkzZWNhZmQ4Yzc5DQpDb250ZW50LURpc3Bvc2l0aW9uOiBmb3Jt
-      LWRhdGE7IG5hbWU9ImZvcmNlX29jciINCg0KZmFsc2UNCi0tOWY5ZmZmMzZlOTI3OTQyMzJiODIw
-      OTNlY2FmZDhjNzkNCkNvbnRlbnQtRGlzcG9zaXRpb246IGZvcm0tZGF0YTsgbmFtZT0ib2NyX2Vu
-      Z2luZSINCg0KYXV0bw0KLS05ZjlmZmYzNmU5Mjc5NDIzMmI4MjA5M2VjYWZkOGM3OQ0KQ29udGVu
-      dC1EaXNwb3NpdGlvbjogZm9ybS1kYXRhOyBuYW1lPSJkb190YWJsZV9zdHJ1Y3R1cmUiDQoNCnRy
-      dWUNCi0tOWY5ZmZmMzZlOTI3OTQyMzJiODIwOTNlY2FmZDhjNzkNCkNvbnRlbnQtRGlzcG9zaXRp
-      b246IGZvcm0tZGF0YTsgbmFtZT0icGRmX2JhY2tlbmQiDQoNCmRvY2xpbmdfcGFyc2UNCi0tOWY5
-      ZmZmMzZlOTI3OTQyMzJiODIwOTNlY2FmZDhjNzkNCkNvbnRlbnQtRGlzcG9zaXRpb246IGZvcm0t
-      ZGF0YTsgbmFtZT0idGFibGVfbW9kZSINCg0KYWNjdXJhdGUNCi0tOWY5ZmZmMzZlOTI3OTQyMzJi
-      ODIwOTNlY2FmZDhjNzkNCkNvbnRlbnQtRGlzcG9zaXRpb246IGZvcm0tZGF0YTsgbmFtZT0idGFi
-      bGVfY2VsbF9tYXRjaGluZyINCg0KdHJ1ZQ0KLS05ZjlmZmYzNmU5Mjc5NDIzMmI4MjA5M2VjYWZk
-      OGM3OQ0KQ29udGVudC1EaXNwb3NpdGlvbjogZm9ybS1kYXRhOyBuYW1lPSJpbWFnZXNfc2NhbGUi
-      DQoNCjIuMA0KLS05ZjlmZmYzNmU5Mjc5NDIzMmI4MjA5M2VjYWZkOGM3OQ0KQ29udGVudC1EaXNw
-      b3NpdGlvbjogZm9ybS1kYXRhOyBuYW1lPSJpbWFnZV9leHBvcnRfbW9kZSINCg0KcmVmZXJlbmNl
-      ZA0KLS05ZjlmZmYzNmU5Mjc5NDIzMmI4MjA5M2VjYWZkOGM3OQ0KQ29udGVudC1EaXNwb3NpdGlv
-      bjogZm9ybS1kYXRhOyBuYW1lPSJpbmNsdWRlX2ltYWdlcyINCg0KdHJ1ZQ0KLS05ZjlmZmYzNmU5
-      Mjc5NDIzMmI4MjA5M2VjYWZkOGM3OQ0KQ29udGVudC1EaXNwb3NpdGlvbjogZm9ybS1kYXRhOyBu
-      YW1lPSJpbmNsdWRlX3BhZ2VfaW1hZ2VzIg0KDQpmYWxzZQ0KLS05ZjlmZmYzNmU5Mjc5NDIzMmI4
-      MjA5M2VjYWZkOGM3OQ0KQ29udGVudC1EaXNwb3NpdGlvbjogZm9ybS1kYXRhOyBuYW1lPSJkb19w
-      aWN0dXJlX2Rlc2NyaXB0aW9uIg0KDQpmYWxzZQ0KLS05ZjlmZmYzNmU5Mjc5NDIzMmI4MjA5M2Vj
-      YWZkOGM3OQ0KQ29udGVudC1EaXNwb3NpdGlvbjogZm9ybS1kYXRhOyBuYW1lPSJmaWxlcyI7IGZp
-      bGVuYW1lPSJsdW5hci5lcHViIg0KQ29udGVudC1UeXBlOiBhcHBsaWNhdGlvbi9vY3RldC1zdHJl
-      YW0NCg0KUEsDBBQAAAAAANtjj11vYassFAAAABQAAAAIAAAAbWltZXR5cGVhcHBsaWNhdGlvbi9l
-      cHViK3ppcFBLAwQUAAAAAADbY49dHgvXyd0AAADdAAAAFgAAAE1FVEEtSU5GL2NvbnRhaW5lci54
-      bWw8P3htbCB2ZXJzaW9uPSIxLjAiPz48Y29udGFpbmVyIHZlcnNpb249IjEuMCIgeG1sbnM9InVy
-      bjpvYXNpczpuYW1lczp0YzpvcGVuZG9jdW1lbnQ6eG1sbnM6Y29udGFpbmVyIj48cm9vdGZpbGVz
-      Pjxyb290ZmlsZSBmdWxsLXBhdGg9Ik9FQlBTL2NvbnRlbnQub3BmIiBtZWRpYS10eXBlPSJhcHBs
-      aWNhdGlvbi9vZWJwcy1wYWNrYWdlK3htbCIvPjwvcm9vdGZpbGVzPjwvY29udGFpbmVyPlBLAwQU
-      AAAAAADbY49diaCegTUCAAA1AgAAEQAAAE9FQlBTL2NvbnRlbnQub3BmPD94bWwgdmVyc2lvbj0i
-      MS4wIj8+PHBhY2thZ2UgeG1sbnM9Imh0dHA6Ly93d3cuaWRwZi5vcmcvMjAwNy9vcGYiIHZlcnNp
-      b249IjMuMCIgdW5pcXVlLWlkZW50aWZpZXI9ImlkIj48bWV0YWRhdGEgeG1sbnM6ZGM9Imh0dHA6
-      Ly9wdXJsLm9yZy9kYy9lbGVtZW50cy8xLjEvIj48ZGM6aWRlbnRpZmllciBpZD0iaWQiPmx1bmFy
-      PC9kYzppZGVudGlmaWVyPjxkYzp0aXRsZT5MdW5hciBHdWlkZTwvZGM6dGl0bGU+PGRjOmxhbmd1
-      YWdlPmVuPC9kYzpsYW5ndWFnZT48L21ldGFkYXRhPjxtYW5pZmVzdD48aXRlbSBpZD0iYzIiIGhy
-      ZWY9InRleHQvYS54aHRtbCIgbWVkaWEtdHlwZT0iYXBwbGljYXRpb24veGh0bWwreG1sIi8+PGl0
-      ZW0gaWQ9ImMxIiBocmVmPSJ0ZXh0L2IueGh0bWwiIG1lZGlhLXR5cGU9ImFwcGxpY2F0aW9uL3ho
-      dG1sK3htbCIvPjxpdGVtIGlkPSJtb29uIiBocmVmPSJpbWFnZXMvbW9vbi5wbmciIG1lZGlhLXR5
-      cGU9ImltYWdlL3BuZyIvPjwvbWFuaWZlc3Q+PHNwaW5lPjxpdGVtcmVmIGlkcmVmPSJjMSIvPjxp
-      dGVtcmVmIGlkcmVmPSJjMiIvPjwvc3BpbmU+PC9wYWNrYWdlPlBLAwQUAAAAAADbY49dxMqvNCUB
-      AAAlAQAAEgAAAE9FQlBTL3RleHQvYS54aHRtbDw/eG1sIHZlcnNpb249IjEuMCIgZW5jb2Rpbmc9
-      InV0Zi04Ij8+PGh0bWwgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzE5OTkveGh0bWwiPjxoZWFk
-      Pjx0aXRsZT5DaGFwdGVyIFR3bzwvdGl0bGU+PC9oZWFkPjxib2R5PjxoMT5DaGFwdGVyIFR3bzwv
-      aDE+PHA+VGlkZXMgYXJlIGNhdXNlZCBieSBsdW5hciBncmF2aXR5LjwvcD48ZmlndXJlPjxpbWcg
-      c3JjPSIuLi9pbWFnZXMvbW9vbi5wbmciIGFsdD0nbW9vbicvPjxmaWdjYXB0aW9uPlRoZSBNb29u
-      PC9maWdjYXB0aW9uPjwvZmlndXJlPjwvYm9keT48L2h0bWw+UEsDBBQAAAAAANtjj13svve9zwAA
-      AM8AAAASAAAAT0VCUFMvdGV4dC9iLnhodG1sPD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0i
-      dXRmLTgiPz48aHRtbCB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94aHRtbCI+PGhlYWQ+
-      PHRpdGxlPkNoYXB0ZXIgT25lPC90aXRsZT48L2hlYWQ+PGJvZHk+PGgxPkNoYXB0ZXIgT25lPC9o
-      MT48cD5UaGUgTW9vbiBvcmJpdHMgdGhlIEVhcnRoIGV2ZXJ5IDI3IGRheXMuPC9wPjwvYm9keT48
-      L2h0bWw+UEsDBBQAAAAAANtjj12TIEkcRgAAAEYAAAAVAAAAT0VCUFMvaW1hZ2VzL21vb24ucG5n
-      iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9
-      awAAAABJRU5ErkJgglBLAQIUAxQAAAAAANtjj11vYassFAAAABQAAAAIAAAAAAAAAAAAAACAAQAA
-      AABtaW1ldHlwZVBLAQIUAxQAAAAAANtjj10eC9fJ3QAAAN0AAAAWAAAAAAAAAAAAAACAAToAAABN
-      RVRBLUlORi9jb250YWluZXIueG1sUEsBAhQDFAAAAAAA22OPXYmgnoE1AgAANQIAABEAAAAAAAAA
-      AAAAAIABSwEAAE9FQlBTL2NvbnRlbnQub3BmUEsBAhQDFAAAAAAA22OPXcTKrzQlAQAAJQEAABIA
-      AAAAAAAAAAAAAIABrwMAAE9FQlBTL3RleHQvYS54aHRtbFBLAQIUAxQAAAAAANtjj13svve9zwAA
-      AM8AAAASAAAAAAAAAAAAAACAAQQFAABPRUJQUy90ZXh0L2IueGh0bWxQSwECFAMUAAAAAADbY49d
-      kyBJHEYAAABGAAAAFQAAAAAAAAAAAAAAgAEDBgAAT0VCUFMvaW1hZ2VzL21vb24ucG5nUEsFBgAA
-      AAAGAAYAfAEAAHwGAAAAAA0KLS05ZjlmZmYzNmU5Mjc5NDIzMmI4MjA5M2VjYWZkOGM3OS0tDQo=
+      LS1jMjQwOGQ2MWYwNDk4ZTVjZTk1NTA2M2Y0YjY0ZjdjZA0KQ29udGVudC1EaXNwb3NpdGlvbjog
+      Zm9ybS1kYXRhOyBuYW1lPSJ0b19mb3JtYXRzIg0KDQpqc29uDQotLWMyNDA4ZDYxZjA0OThlNWNl
+      OTU1MDYzZjRiNjRmN2NkDQpDb250ZW50LURpc3Bvc2l0aW9uOiBmb3JtLWRhdGE7IG5hbWU9ImRv
+      X29jciINCg0KdHJ1ZQ0KLS1jMjQwOGQ2MWYwNDk4ZTVjZTk1NTA2M2Y0YjY0ZjdjZA0KQ29udGVu
+      dC1EaXNwb3NpdGlvbjogZm9ybS1kYXRhOyBuYW1lPSJmb3JjZV9vY3IiDQoNCmZhbHNlDQotLWMy
+      NDA4ZDYxZjA0OThlNWNlOTU1MDYzZjRiNjRmN2NkDQpDb250ZW50LURpc3Bvc2l0aW9uOiBmb3Jt
+      LWRhdGE7IG5hbWU9Im9jcl9lbmdpbmUiDQoNCmF1dG8NCi0tYzI0MDhkNjFmMDQ5OGU1Y2U5NTUw
+      NjNmNGI2NGY3Y2QNCkNvbnRlbnQtRGlzcG9zaXRpb246IGZvcm0tZGF0YTsgbmFtZT0iZG9fdGFi
+      bGVfc3RydWN0dXJlIg0KDQp0cnVlDQotLWMyNDA4ZDYxZjA0OThlNWNlOTU1MDYzZjRiNjRmN2Nk
+      DQpDb250ZW50LURpc3Bvc2l0aW9uOiBmb3JtLWRhdGE7IG5hbWU9InBkZl9iYWNrZW5kIg0KDQpk
+      b2NsaW5nX3BhcnNlDQotLWMyNDA4ZDYxZjA0OThlNWNlOTU1MDYzZjRiNjRmN2NkDQpDb250ZW50
+      LURpc3Bvc2l0aW9uOiBmb3JtLWRhdGE7IG5hbWU9InRhYmxlX21vZGUiDQoNCmFjY3VyYXRlDQot
+      LWMyNDA4ZDYxZjA0OThlNWNlOTU1MDYzZjRiNjRmN2NkDQpDb250ZW50LURpc3Bvc2l0aW9uOiBm
+      b3JtLWRhdGE7IG5hbWU9InRhYmxlX2NlbGxfbWF0Y2hpbmciDQoNCnRydWUNCi0tYzI0MDhkNjFm
+      MDQ5OGU1Y2U5NTUwNjNmNGI2NGY3Y2QNCkNvbnRlbnQtRGlzcG9zaXRpb246IGZvcm0tZGF0YTsg
+      bmFtZT0iaW1hZ2VzX3NjYWxlIg0KDQoyLjANCi0tYzI0MDhkNjFmMDQ5OGU1Y2U5NTUwNjNmNGI2
+      NGY3Y2QNCkNvbnRlbnQtRGlzcG9zaXRpb246IGZvcm0tZGF0YTsgbmFtZT0iaW1hZ2VfZXhwb3J0
+      X21vZGUiDQoNCmVtYmVkZGVkDQotLWMyNDA4ZDYxZjA0OThlNWNlOTU1MDYzZjRiNjRmN2NkDQpD
+      b250ZW50LURpc3Bvc2l0aW9uOiBmb3JtLWRhdGE7IG5hbWU9ImluY2x1ZGVfaW1hZ2VzIg0KDQp0
+      cnVlDQotLWMyNDA4ZDYxZjA0OThlNWNlOTU1MDYzZjRiNjRmN2NkDQpDb250ZW50LURpc3Bvc2l0
+      aW9uOiBmb3JtLWRhdGE7IG5hbWU9ImluY2x1ZGVfcGFnZV9pbWFnZXMiDQoNCmZhbHNlDQotLWMy
+      NDA4ZDYxZjA0OThlNWNlOTU1MDYzZjRiNjRmN2NkDQpDb250ZW50LURpc3Bvc2l0aW9uOiBmb3Jt
+      LWRhdGE7IG5hbWU9ImRvX3BpY3R1cmVfZGVzY3JpcHRpb24iDQoNCmZhbHNlDQotLWMyNDA4ZDYx
+      ZjA0OThlNWNlOTU1MDYzZjRiNjRmN2NkDQpDb250ZW50LURpc3Bvc2l0aW9uOiBmb3JtLWRhdGE7
+      IG5hbWU9ImZpbGVzIjsgZmlsZW5hbWU9Imx1bmFyLmVwdWIiDQpDb250ZW50LVR5cGU6IGFwcGxp
+      Y2F0aW9uL29jdGV0LXN0cmVhbQ0KDQpQSwMEFAAAAAAAim2PXW9hqywUAAAAFAAAAAgAAABtaW1l
+      dHlwZWFwcGxpY2F0aW9uL2VwdWIremlwUEsDBBQAAAAAAIptj10eC9fJ3QAAAN0AAAAWAAAATUVU
+      QS1JTkYvY29udGFpbmVyLnhtbDw/eG1sIHZlcnNpb249IjEuMCI/Pjxjb250YWluZXIgdmVyc2lv
+      bj0iMS4wIiB4bWxucz0idXJuOm9hc2lzOm5hbWVzOnRjOm9wZW5kb2N1bWVudDp4bWxuczpjb250
+      YWluZXIiPjxyb290ZmlsZXM+PHJvb3RmaWxlIGZ1bGwtcGF0aD0iT0VCUFMvY29udGVudC5vcGYi
+      IG1lZGlhLXR5cGU9ImFwcGxpY2F0aW9uL29lYnBzLXBhY2thZ2UreG1sIi8+PC9yb290ZmlsZXM+
+      PC9jb250YWluZXI+UEsDBBQAAAAAAIptj12JoJ6BNQIAADUCAAARAAAAT0VCUFMvY29udGVudC5v
+      cGY8P3htbCB2ZXJzaW9uPSIxLjAiPz48cGFja2FnZSB4bWxucz0iaHR0cDovL3d3dy5pZHBmLm9y
+      Zy8yMDA3L29wZiIgdmVyc2lvbj0iMy4wIiB1bmlxdWUtaWRlbnRpZmllcj0iaWQiPjxtZXRhZGF0
+      YSB4bWxuczpkYz0iaHR0cDovL3B1cmwub3JnL2RjL2VsZW1lbnRzLzEuMS8iPjxkYzppZGVudGlm
+      aWVyIGlkPSJpZCI+bHVuYXI8L2RjOmlkZW50aWZpZXI+PGRjOnRpdGxlPkx1bmFyIEd1aWRlPC9k
+      Yzp0aXRsZT48ZGM6bGFuZ3VhZ2U+ZW48L2RjOmxhbmd1YWdlPjwvbWV0YWRhdGE+PG1hbmlmZXN0
+      PjxpdGVtIGlkPSJjMiIgaHJlZj0idGV4dC9hLnhodG1sIiBtZWRpYS10eXBlPSJhcHBsaWNhdGlv
+      bi94aHRtbCt4bWwiLz48aXRlbSBpZD0iYzEiIGhyZWY9InRleHQvYi54aHRtbCIgbWVkaWEtdHlw
+      ZT0iYXBwbGljYXRpb24veGh0bWwreG1sIi8+PGl0ZW0gaWQ9Im1vb24iIGhyZWY9ImltYWdlcy9t
+      b29uLnBuZyIgbWVkaWEtdHlwZT0iaW1hZ2UvcG5nIi8+PC9tYW5pZmVzdD48c3BpbmU+PGl0ZW1y
+      ZWYgaWRyZWY9ImMxIi8+PGl0ZW1yZWYgaWRyZWY9ImMyIi8+PC9zcGluZT48L3BhY2thZ2U+UEsD
+      BBQAAAAAAIptj13Eyq80JQEAACUBAAASAAAAT0VCUFMvdGV4dC9hLnhodG1sPD94bWwgdmVyc2lv
+      bj0iMS4wIiBlbmNvZGluZz0idXRmLTgiPz48aHRtbCB4bWxucz0iaHR0cDovL3d3dy53My5vcmcv
+      MTk5OS94aHRtbCI+PGhlYWQ+PHRpdGxlPkNoYXB0ZXIgVHdvPC90aXRsZT48L2hlYWQ+PGJvZHk+
+      PGgxPkNoYXB0ZXIgVHdvPC9oMT48cD5UaWRlcyBhcmUgY2F1c2VkIGJ5IGx1bmFyIGdyYXZpdHku
+      PC9wPjxmaWd1cmU+PGltZyBzcmM9Ii4uL2ltYWdlcy9tb29uLnBuZyIgYWx0PSdtb29uJy8+PGZp
+      Z2NhcHRpb24+VGhlIE1vb248L2ZpZ2NhcHRpb24+PC9maWd1cmU+PC9ib2R5PjwvaHRtbD5QSwME
+      FAAAAAAAim2PXey+973PAAAAzwAAABIAAABPRUJQUy90ZXh0L2IueGh0bWw8P3htbCB2ZXJzaW9u
+      PSIxLjAiIGVuY29kaW5nPSJ1dGYtOCI/PjxodG1sIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8x
+      OTk5L3hodG1sIj48aGVhZD48dGl0bGU+Q2hhcHRlciBPbmU8L3RpdGxlPjwvaGVhZD48Ym9keT48
+      aDE+Q2hhcHRlciBPbmU8L2gxPjxwPlRoZSBNb29uIG9yYml0cyB0aGUgRWFydGggZXZlcnkgMjcg
+      ZGF5cy48L3A+PC9ib2R5PjwvaHRtbD5QSwMEFAAAAAAAim2PXZMgSRxGAAAARgAAABUAAABPRUJQ
+      Uy9pbWFnZXMvbW9vbi5wbmeJUE5HDQoaCgAAAA1JSERSAAAAAQAAAAEIBgAAAB8VxIkAAAANSURB
+      VHjaY2T4z1APAAOGAYBaNH1rAAAAAElFTkSuQmCCUEsBAhQDFAAAAAAAim2PXW9hqywUAAAAFAAA
+      AAgAAAAAAAAAAAAAAIABAAAAAG1pbWV0eXBlUEsBAhQDFAAAAAAAim2PXR4L18ndAAAA3QAAABYA
+      AAAAAAAAAAAAAIABOgAAAE1FVEEtSU5GL2NvbnRhaW5lci54bWxQSwECFAMUAAAAAACKbY9diaCe
+      gTUCAAA1AgAAEQAAAAAAAAAAAAAAgAFLAQAAT0VCUFMvY29udGVudC5vcGZQSwECFAMUAAAAAACK
+      bY9dxMqvNCUBAAAlAQAAEgAAAAAAAAAAAAAAgAGvAwAAT0VCUFMvdGV4dC9hLnhodG1sUEsBAhQD
+      FAAAAAAAim2PXey+973PAAAAzwAAABIAAAAAAAAAAAAAAIABBAUAAE9FQlBTL3RleHQvYi54aHRt
+      bFBLAQIUAxQAAAAAAIptj12TIEkcRgAAAEYAAAAVAAAAAAAAAAAAAACAAQMGAABPRUJQUy9pbWFn
+      ZXMvbW9vbi5wbmdQSwUGAAAAAAYABgB8AQAAfAYAAAAADQotLWMyNDA4ZDYxZjA0OThlNWNlOTU1
+      MDYzZjRiNjRmN2NkLS0NCg==
     headers:
       accept:
       - '*/*'
@@ -73,9 +72,9 @@ interactions:
       connection:
       - keep-alive
       content-length:
-      - '3647'
+      - '3550'
       content-type:
-      - multipart/form-data; boundary=9f9fff36e92794232b82093ecafd8c79
+      - multipart/form-data; boundary=c2408d61f0498e5ce955063f4b64f7cd
       host:
       - localhost:5001
     method: POST
@@ -91,7 +90,7 @@ interactions:
     parsed_body:
       error_message: null
       failure: null
-      task_id: 6b602968-eeeb-425c-94ff-19ae006163d8
+      task_id: 92f3d1fc-2f01-4725-b5a8-e11953dea4f8
       task_meta: null
       task_position: 1
       task_status: pending
@@ -111,7 +110,7 @@ interactions:
       host:
       - localhost:5001
     method: GET
-    uri: http://localhost:5001/v1/status/poll/6b602968-eeeb-425c-94ff-19ae006163d8
+    uri: http://localhost:5001/v1/status/poll/92f3d1fc-2f01-4725-b5a8-e11953dea4f8
   response:
     headers:
       content-length:
@@ -123,7 +122,7 @@ interactions:
     parsed_body:
       error_message: null
       failure: null
-      task_id: 6b602968-eeeb-425c-94ff-19ae006163d8
+      task_id: 92f3d1fc-2f01-4725-b5a8-e11953dea4f8
       task_meta: null
       task_position: null
       task_status: started
@@ -143,7 +142,7 @@ interactions:
       host:
       - localhost:5001
     method: GET
-    uri: http://localhost:5001/v1/status/poll/6b602968-eeeb-425c-94ff-19ae006163d8
+    uri: http://localhost:5001/v1/status/poll/92f3d1fc-2f01-4725-b5a8-e11953dea4f8
   response:
     headers:
       content-length:
@@ -155,7 +154,7 @@ interactions:
     parsed_body:
       error_message: null
       failure: null
-      task_id: 6b602968-eeeb-425c-94ff-19ae006163d8
+      task_id: 92f3d1fc-2f01-4725-b5a8-e11953dea4f8
       task_meta: null
       task_position: null
       task_status: success
@@ -175,41 +174,155 @@ interactions:
       host:
       - localhost:5001
     method: GET
-    uri: http://localhost:5001/v1/result/6b602968-eeeb-425c-94ff-19ae006163d8
+    uri: http://localhost:5001/v1/result/92f3d1fc-2f01-4725-b5a8-e11953dea4f8
   response:
-    body:
-      string: !!binary |
-        UEsDBBQAAAAAANtTj10AAAAAAAAAAAAAAAAKAAAAYXJ0aWZhY3RzL1BLAwQUAAAACADbU49dhUR1
-        sLgCAABkCwAACgAAAGx1bmFyLmpzb27FVsuOmzAU3ecrLLe7RgmvhCTbTpdVN91VI2TMBayCjWyT
-        KTPKv1f2QOK8JkwVTbMhug/7nMO5Ni8ThLCiJdQk4aQGvEH4QdCK8eJB0LYGrvHU1GxBKia4yfsz
-        P5x5r+Ghp2o5ka8hIVnBTOHLBCGEcM1q0F1jy0jTVIwSzQSfQ9OmX55ZY7sQwinjRHZJSVSJN2i1
-        CEJ/ufQXfhCu/XgRLL2+LmcVHG07MyvhCUI7u3/eSs50K+EAQUGVJxJy0/JpfijoV6QlqzIJBvOv
-        xyEmuAauk4p0IE3fWdeAIZFC6GSIViSFyoRbrhqgLGeQHbClIuuuwbK5C4hsBPU9Nvt536Phj1Zz
-        D/e53fR2cbAvts+rfF04/0K1kKJt1F5SbHff8xkAnmgw8Bl44IZIY8HNZUYW4yn3S+K5ilzQxMf7
-        7K7/93hY7g1lXBU00xU4yKXYOobqB8MUfi1Jo0GiH9wpN0BOkxOH15uC+WMFu+aXSyPwHuoG/Ajm
-        P0tA34XgSMiUaYV0CegbkbpEsAXZoSBGGenU7FyW0Z2jNQs+2mShY7LprZaGUXPWOO/qQ63580lc
-        t6ZJjpY5fJ81g/9mTZaBQkQCoqRVkKG0Q/Z2QYUkW6a7S6a83TNap2isTufOuJdUlDTmYn7PIF8f
-        1J75pLcrHmDfugEcevc0zrgRje4xbD2Dt2TslVZ3QiYhBwmcgjreJhdCc6FPw6wmBRyr6X6j2fS8
-        4QU+nFI4axjeoDhwQoo9H6+CEH5imTZfb/7Mm7rxElhR6tfEpVMQt5LZ70OpWU6oVnOLIvHsL/FX
-        i3i5SiGOvDgOA7pepsFqQcJlmEfUW0dRFq9zL/TDFAKI1iH16ToN03S98CmJstXMsDnzB+FcaLJ/
-        EY8njtUkrRzp8G/oki2pWkiYhtpJ5ELWp7GGFLb3ZTfZ/QVQSwMEFAAAAAgA21OPXZmv/0hDAAAA
-        RgAAAFsAAABhcnRpZmFjdHMvaW1hZ2VfMDAwMDAwXzE4NTc2OGJlNzQwNzczMmM5NmIyODVhMzYz
-        ZjRjMDk0NGQ3OWYwMzEzYmUyZTQ5M2MxYzliM2JiOTUxY2E0ZDgucG5n6wzwc+flkuJiYGDg9fRw
-        CWJgYGAEYQ42BgYGedEjnWAJF8eQijnJCT/OB/AzMDcy1i85Y8bJwMDA4Onq57LOKaEJAFBLAQIU
-        AxQAAAAAANtTj10AAAAAAAAAAAAAAAAKAAAAAAAAAAAAEADtQQAAAABhcnRpZmFjdHMvUEsBAhQD
-        FAAAAAgA21OPXYVEdbC4AgAAZAsAAAoAAAAAAAAAAAAAAKSBKAAAAGx1bmFyLmpzb25QSwECFAMU
-        AAAACADbU49dma//SEMAAABGAAAAWwAAAAAAAAAAAAAApIEIAwAAYXJ0aWZhY3RzL2ltYWdlXzAw
-        MDAwMF8xODU3NjhiZTc0MDc3MzJjOTZiMjg1YTM2M2Y0YzA5NDRkNzlmMDMxM2JlMmU0OTNjMWM5
-        YjNiYjk1MWNhNGQ4LnBuZ1BLBQYAAAAAAwADAPkAAADEAwAAAAA=
     headers:
-      content-disposition:
-      - attachment; filename="lunar.zip"
       content-length:
-      - '1235'
+      - '2656'
       content-type:
-      - application/zip
+      - application/json
       vary:
       - Origin
+    parsed_body:
+      confidence:
+        layout_score: null
+        low_grade: unspecified
+        low_score: null
+        mean_grade: unspecified
+        mean_score: null
+        ocr_score: null
+        pages: {}
+        parse_score: null
+        table_score: null
+      document:
+        doclang_content: null
+        doctags_content: null
+        filename: lunar.epub
+        html_content: null
+        json_content:
+          body:
+            children:
+            - $ref: '#/texts/0'
+            - $ref: '#/texts/2'
+            content_layer: body
+            label: unspecified
+            meta: null
+            name: _root_
+            parent: null
+            self_ref: '#/body'
+          form_items: []
+          furniture:
+            children: []
+            content_layer: furniture
+            label: unspecified
+            meta: null
+            name: _root_
+            parent: null
+            self_ref: '#/furniture'
+          groups: []
+          key_value_items: []
+          name: lunar
+          origin:
+            binary_hash: 4314928305219987236
+            filename: lunar.epub
+            mimetype: application/epub+zip
+            uri: null
+          pages: {}
+          pictures:
+          - annotations: []
+            captions:
+            - $ref: '#/texts/4'
+            children:
+            - $ref: '#/texts/4'
+            content_layer: body
+            footnotes: []
+            image:
+              dpi: 72
+              mimetype: image/png
+              size:
+                height: 1.0
+                width: 1.0
+              uri: data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQImWNg+M9QDwADgQF/hps9nQAAAABJRU5ErkJggg==
+            label: picture
+            meta: null
+            parent:
+              $ref: '#/texts/2'
+            prov: []
+            references: []
+            self_ref: '#/pictures/0'
+          schema_name: DoclingDocument
+          tables: []
+          texts:
+          - children:
+            - $ref: '#/texts/1'
+            content_layer: body
+            formatting: null
+            hyperlink: null
+            label: title
+            meta: null
+            orig: Chapter One
+            parent:
+              $ref: '#/body'
+            prov: []
+            self_ref: '#/texts/0'
+            text: Chapter One
+          - children: []
+            content_layer: body
+            formatting: null
+            hyperlink: null
+            label: text
+            meta: null
+            orig: The Moon orbits the Earth every 27 days.
+            parent:
+              $ref: '#/texts/0'
+            prov: []
+            self_ref: '#/texts/1'
+            text: The Moon orbits the Earth every 27 days.
+          - children:
+            - $ref: '#/texts/3'
+            - $ref: '#/pictures/0'
+            content_layer: body
+            formatting: null
+            hyperlink: null
+            label: title
+            meta: null
+            orig: Chapter Two
+            parent:
+              $ref: '#/body'
+            prov: []
+            self_ref: '#/texts/2'
+            text: Chapter Two
+          - children: []
+            content_layer: body
+            formatting: null
+            hyperlink: null
+            label: text
+            meta: null
+            orig: Tides are caused by lunar gravity.
+            parent:
+              $ref: '#/texts/2'
+            prov: []
+            self_ref: '#/texts/3'
+            text: Tides are caused by lunar gravity.
+          - children: []
+            content_layer: body
+            formatting: null
+            hyperlink: null
+            label: caption
+            meta: null
+            orig: The Moon
+            parent:
+              $ref: '#/pictures/0'
+            prov: []
+            self_ref: '#/texts/4'
+            text: The Moon
+          version: 1.13.0
+        md_content: null
+        text_content: null
+      errors: []
+      processing_time: 0.005648541002301499
+      status: success
+      timings: {}
     status:
       code: 200
       message: OK
