@@ -9,8 +9,8 @@
 		"pdfjs": "node -e \"require('node:fs').cpSync('node_modules/pdfjs-dist/wasm', 'public/pdfjs', { recursive: true })\"",
 		"start": "next start",
 		"lint": "next lint",
-		"check": "biome check app components lib vitest.config.mts",
-		"format": "biome check --write app components lib vitest.config.mts",
+		"check": "biome check app components lib vitest.config.mts ../../haiku_rag_slim/haiku/rag/ingester/api/static/index.html ../../docs/stylesheets/extra.css",
+		"format": "biome check --write app components lib vitest.config.mts ../../haiku_rag_slim/haiku/rag/ingester/api/static/index.html ../../docs/stylesheets/extra.css",
 		"typecheck": "tsc --noEmit",
 		"test": "vitest run"
 	},
