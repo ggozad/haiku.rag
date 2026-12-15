@@ -236,6 +236,7 @@ class DoclingLocalConverter(DocumentConverter):
                 configuration when omitted.
         """
         from docling.datamodel.backend_options import (
+            EpubBackendOptions,
             HTMLBackendOptions,
             MarkdownBackendOptions,
         )
@@ -285,12 +286,15 @@ class DoclingLocalConverter(DocumentConverter):
             ),
             InputFormat.DOCX: WordFormatOption(pipeline_options=pipeline_options),
             InputFormat.PPTX: PowerpointFormatOption(pipeline_options=pipeline_options),
-            # EPUB pictures carry no image data. Extracting it needs
-            # `EpubBackendOptions(fetch_images=True, enable_local_fetch=True)`,
-            # which fails the whole conversion on an `<img>` with a
-            # single-quoted or out-of-archive `src` before docling 2.135.0.
-            # docling-serve sets neither option (docling-project/docling-jobkit#275).
-            InputFormat.EPUB: EpubFormatOption(pipeline_options=pipeline_options),
+            # Local fetch reads images from the archive, extracted to a temporary
+            # directory that confines every relative `src`.
+            InputFormat.EPUB: EpubFormatOption(
+                pipeline_options=pipeline_options,
+                backend_options=EpubBackendOptions(
+                    fetch_images=pipeline_options.generate_picture_images,
+                    enable_local_fetch=pipeline_options.generate_picture_images,
+                ),
+            ),
         }
 
     def _refuse_if_wedged(self) -> None:

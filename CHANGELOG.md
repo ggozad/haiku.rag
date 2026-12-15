@@ -11,6 +11,7 @@
 - Markdown converted from a code file keeps the language on its fence (```` ```python ````).
 - Picture image bytes are stored unchanged from the `DoclingDocument`.
 - The `docling-serve` converter requests JSON with embedded pictures and reports document-level conversion errors.
+- Both converters extract images from EPUB archives when `processing.pictures` is `image` or `description`.
 - `doctor`'s `fts_index_coverage` warns instead of failing on a missing full-text index or one covering no rows.
 
 ### Removed

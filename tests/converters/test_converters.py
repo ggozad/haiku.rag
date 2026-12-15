@@ -3,6 +3,7 @@
 import asyncio
 import base64
 import copy
+import io
 import logging
 import re
 import sys
@@ -76,7 +77,9 @@ PNG_1X1 = base64.b64decode(
 )
 
 
-def write_epub(path: Path, src_quote: str = '"') -> Path:
+def write_epub(
+    path: Path, src_quote: str = '"', src: str = "../images/moon.png"
+) -> Path:
     """Write a two-chapter EPUB whose second chapter holds a captioned picture.
 
     Only the spine puts chapter one first: the manifest, the archive entries and
@@ -119,7 +122,7 @@ def write_epub(path: Path, src_quote: str = '"') -> Path:
             chapter(
                 "Chapter Two",
                 "<p>Tides are caused by lunar gravity.</p>"
-                f"<figure><img src={src_quote}../images/moon.png{src_quote} alt='moon'/>"
+                f"<figure><img src={src_quote}{src}{src_quote} alt='moon'/>"
                 "<figcaption>The Moon</figcaption></figure>",
             ),
         )
@@ -129,6 +132,19 @@ def write_epub(path: Path, src_quote: str = '"') -> Path:
         )
         archive.writestr("OEBPS/images/moon.png", PNG_1X1)
     return path
+
+
+def assert_epub_moon_picture(doc: DoclingDocument) -> None:
+    """The document holds write_epub's one picture, with its caption and pixels."""
+    from PIL import Image
+
+    assert len(doc.pictures) == 1
+    assert doc.pictures[0].caption_text(doc) == "The Moon"
+    image = doc.pictures[0].get_image(doc)
+    assert image is not None
+    expected = Image.open(io.BytesIO(PNG_1X1))
+    assert image.size == expected.size
+    assert image.convert("RGBA").tobytes() == expected.convert("RGBA").tobytes()
 
 
 class TestVlmApiUrl:
@@ -628,16 +644,51 @@ class TestDoclingLocalConverter:
         assert "Tides are caused by lunar gravity." in markdown
 
     @pytest.mark.parametrize("src_quote", ['"', "'"])
-    async def test_convert_epub_keeps_pictures_without_image_data(
+    async def test_convert_epub_extracts_picture_images(
         self, converter, tmp_path, src_quote
     ):
         doc = await converter.convert_file(
             write_epub(tmp_path / "lunar.epub", src_quote=src_quote)
         )
 
+        assert_epub_moon_picture(doc)
+
+    async def test_convert_epub_without_pictures_keeps_no_image(self, config, tmp_path):
+        config.processing.pictures = "none"
+        converter = DoclingLocalConverter(config)
+
+        doc = await converter.convert_file(write_epub(tmp_path / "lunar.epub"))
+
         assert len(doc.pictures) == 1
         assert doc.pictures[0].image is None
         assert doc.pictures[0].caption_text(doc) == "The Moon"
+
+    @pytest.mark.parametrize("outside", ["absolute", "traversal"])
+    async def test_convert_epub_never_reads_an_image_outside_the_archive(
+        self, converter, tmp_path, outside
+    ):
+        secret = tmp_path / "secret.png"
+        secret.write_bytes(PNG_1X1)
+        src = (
+            secret.as_posix()
+            if outside == "absolute"
+            else "../" * 20 + secret.as_posix().lstrip("/")
+        )
+
+        refusal = (
+            "Absolute paths are not allowed"
+            if outside == "absolute"
+            else "Path traversal blocked"
+        )
+
+        with pytest.warns(UserWarning, match=refusal):
+            doc = await converter.convert_file(
+                write_epub(tmp_path / "lunar.epub", src=src)
+            )
+
+        assert len(doc.pictures) == 1
+        assert doc.pictures[0].image is None
+        assert "Tides are caused by lunar gravity." in doc.export_to_markdown()
 
     async def test_convert_eml_reads_subject_and_body(self, converter, tmp_path):
         """An .eml file converts to its subject as title and its body as text."""
@@ -2271,6 +2322,7 @@ class TestDoclingServeConverterIntegration:
         titles = [t.text for t in doc.texts if t.label == DocItemLabel.TITLE]
         assert titles == ["Chapter One", "Chapter Two"]
         assert "Tides are caused by lunar gravity." in doc.export_to_markdown()
+        assert_epub_moon_picture(doc)
 
     @pytest.mark.vcr()
     async def test_convert_mathml_real_service(self, converter, tmp_path):
