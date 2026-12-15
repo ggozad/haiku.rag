@@ -12,6 +12,7 @@
 - Picture image bytes are stored unchanged from the `DoclingDocument`.
 - The `docling-serve` converter requests JSON with embedded pictures and reports document-level conversion errors.
 - Both converters extract images from EPUB archives when `processing.pictures` is `image` or `description`.
+- `evaluations upload` sends a database with `HfApi.upload_folder`, and the evaluations workspace requires `huggingface_hub>=1.20.0`.
 - `doctor`'s `fts_index_coverage` warns instead of failing on a missing full-text index or one covering no rows.
 
 ### Removed
