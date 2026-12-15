@@ -1,5 +1,4 @@
 import json
-import logging
 from collections.abc import Sequence
 from typing import TYPE_CHECKING
 from uuid import uuid4
@@ -14,8 +13,6 @@ from haiku.rag.store.models.chunk import Chunk, SearchType
 from haiku.rag.store.schema import ensure_indexes, query_to_pydantic
 from haiku.rag.utils.sql import escape_sql_string
 
-logger = logging.getLogger(__name__)
-
 
 class ChunkRepository:
     """Repository for Chunk operations."""
@@ -23,49 +20,6 @@ class ChunkRepository:
     def __init__(self, store: Store) -> None:
         self.store = store
         self.embedder = store.embedder
-        self._fts_coverage_checked = False
-
-    async def _warn_if_fts_uncovered(self) -> None:
-        """An FTS index covering no rows makes lance serve a broken scan path:
-        results unsorted by score, with matching documents dropped. Checked
-        on the first search that uses the index, once per repository after
-        the table holds rows."""
-        if self._fts_coverage_checked:
-            return
-        try:
-            indices = await self.store.chunks_table.list_indices()
-            index = next(
-                (
-                    i
-                    for i in indices
-                    if "content_fts" in i.columns and i.index_type == "FTS"
-                ),
-                None,
-            )
-            stats = (
-                await self.store.chunks_table.index_stats(index.name) if index else None
-            )
-            if stats is not None and stats.num_indexed_rows > 0:
-                self._fts_coverage_checked = True
-                return
-            # An empty table proves nothing; check again once it has rows.
-            if not await self.store.chunks_table.count_rows():
-                return
-        except Exception:
-            self._fts_coverage_checked = True
-            logger.debug("FTS coverage check failed", exc_info=True)
-            return
-        self._fts_coverage_checked = True
-        if index is None:
-            logger.warning(
-                "No full-text search index; FTS and hybrid results are "
-                "degraded. Run 'haiku-rag rebuild --embed-only'."
-            )
-            return
-        logger.warning(
-            "Full-text search index covers 0 rows; FTS and hybrid results "
-            "are degraded. Run 'haiku-rag vacuum'."
-        )
 
     def _contextualize_content(self, chunk: Chunk) -> str:
         """Generate contextualized content for FTS by prepending headings."""
@@ -300,9 +254,6 @@ class ChunkRepository:
                 return []
             id_list = ", ".join(f"'{escape_sql_string(d)}'" for d in docs_df["id"])
             chunk_filter = f"document_id IN ({id_list})"
-
-        if search_type != "vector" and query.strip():
-            await self._warn_if_fts_uncovered()
 
         if search_type == "fts":
             results = self.store.chunks_table.query().nearest_to_text(

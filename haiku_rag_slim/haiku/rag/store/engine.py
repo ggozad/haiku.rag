@@ -64,7 +64,9 @@ def _optimize_indices(dataset: "lance.LanceDataset") -> None:
     merge count on every call disables the splits.
     """
     dataset.optimize.optimize_indices()
-    segments = sum(1 for i in dataset.list_indices() if i["name"] == "vector_idx")
+    segments = sum(
+        len(i.segments) for i in dataset.describe_indices() if i.name == "vector_idx"
+    )
     if segments > MAX_VECTOR_INDEX_SEGMENTS:
         dataset.optimize.optimize_indices(
             index_names=["vector_idx"], num_indices_to_merge=segments
@@ -796,11 +798,9 @@ class Store:
     async def _compact_to_target(self, table: lancedb.AsyncTable) -> None:
         """Compact a table of inline payloads to an explicit fragment target.
 
-        `AsyncTable.optimize` exposes no compaction options, and its default row
-        target is never reached by a table of multi-megabyte rows, so every pass
-        re-merges the whole table and its peak memory tracks the table rather
-        than the delta. Going through lance directly is the only way to size it.
-        The row target is stored on the table and only falls (`kept_target`),
+        lance's default row target is never reached by a table of multi-megabyte
+        rows, so a pass at the default re-merges the whole table and its peak
+        memory tracks the table, not the delta. The row target is stored on the table and only falls (`kept_target`),
         and oversized fragments are kept out of the merge. Tasks run one at a
         time: lance's default of one per core multiplies the memory of a pass
         and runs many-core hosts out of file descriptors.

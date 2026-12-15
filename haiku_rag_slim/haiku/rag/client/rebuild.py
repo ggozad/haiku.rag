@@ -903,7 +903,8 @@ async def _flush_rebuild_batch(
                 rows, schema=write_source_schema(schema, columns)
             )
             # Update-only: a partial source with an insert branch is rejected.
-            # The indexed plan holds the blobs in lance's query memory pool, unspillable.
+            # The indexed plan sorts the source in lance's query memory pool and
+            # fails on a source several times the pool or a row wider than it.
             await (
                 table.merge_insert("id")
                 .when_matched_update_all()

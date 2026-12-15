@@ -196,8 +196,8 @@ async def test_pictures_grouped_omits_text_unless_asked(temp_db_path, item_queri
 async def test_grouped_reads_select_rows_through_the_document_index(
     temp_db_path, monkeypatch
 ):
-    """Every grouped read uses the `document_id` index, and beside it only
-    the `label` index."""
+    """Every grouped read returns only the rows asked of each document, through
+    the `document_id` index and beside it only the `label` index."""
     predicates: list[str] = []
     where = AsyncStandardQuery.where
 
@@ -207,17 +207,56 @@ async def test_grouped_reads_select_rows_through_the_document_index(
 
     async with Store(temp_db_path, create=True) as store:
         repo = DocumentItemRepository(store)
-        await _seed(repo, "doc-a")
-        await _seed(repo, "doc-b")
+        for document_id in ("doc-a", "doc-b"):
+            await repo.create_items(
+                document_id,
+                [
+                    DocumentItem(
+                        document_id=document_id,
+                        position=2 * figure,
+                        self_ref=f"#/pictures/{figure}",
+                        label="picture",
+                        picture_data=f"{document_id}-{figure}".encode(),
+                    )
+                    for figure in (0, 1)
+                ]
+                + [
+                    DocumentItem(
+                        document_id=document_id,
+                        position=2 * figure + 1,
+                        self_ref=f"#/texts/{figure}",
+                        label="caption",
+                    )
+                    for figure in (0, 1)
+                ],
+            )
         await store.rebuild_indexes()
         monkeypatch.setattr(AsyncStandardQuery, "where", recorded)
 
-        refs = {"doc-a": ["#/texts/1"], "doc-b": ["#/texts/1"]}
-        assert await repo.get_items_in_ranges({"doc-a": (0, 1), "doc-b": (1, 1)})
-        assert await repo.resolve_refs_grouped(refs)
-        blobs, _ = await repo.get_pictures_grouped({"doc-a": ["#/pictures/0"]})
-        assert blobs
-        assert await repo.get_caption_picture_refs_grouped(refs)
+        captions = {"doc-a": ["#/texts/0"], "doc-b": ["#/texts/1"]}
+        in_ranges = await repo.get_items_in_ranges({"doc-a": (0, 1), "doc-b": (2, 3)})
+        assert {
+            d: [(i.position, i.self_ref) for i in items]
+            for d, items in in_ranges.items()
+        } == {
+            "doc-a": [(0, "#/pictures/0"), (1, "#/texts/0")],
+            "doc-b": [(2, "#/pictures/1"), (3, "#/texts/1")],
+        }
+        assert await repo.resolve_refs_grouped(captions) == {
+            "doc-a": {"#/texts/0": 1},
+            "doc-b": {"#/texts/1": 3},
+        }
+        blobs, _ = await repo.get_pictures_grouped(
+            {"doc-a": ["#/pictures/0"], "doc-b": ["#/pictures/1"]}
+        )
+        assert blobs == {
+            "doc-a": {"#/pictures/0": b"doc-a-0"},
+            "doc-b": {"#/pictures/1": b"doc-b-1"},
+        }
+        assert await repo.get_caption_picture_refs_grouped(captions) == {
+            "doc-a": {"#/texts/0": "#/pictures/0"},
+            "doc-b": {"#/texts/1": "#/pictures/1"},
+        }
 
         assert len(predicates) == 5
         for predicate in tuple(predicates):

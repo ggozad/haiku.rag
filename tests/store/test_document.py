@@ -664,3 +664,46 @@ def test_update_writes_a_row_larger_than_the_lance_memory_pool(tmp_path):
         _UPDATE_OVER_POOL, 1 << 20, str(tmp_path / "db.lancedb"), str(4 << 20)
     )
     assert result.returncode == 0, result.stderr
+
+
+_STORE_ORIGINAL_OVER_POOL = """
+import asyncio, hashlib, os, sys
+from pathlib import Path
+
+from haiku.rag.config.models import AppConfig
+from haiku.rag.store.engine import Store
+from haiku.rag.store.models.document import Document
+from haiku.rag.store.repositories.document import DocumentRepository
+
+
+async def main():
+    config = AppConfig()
+    config.storage.auto_vacuum = False
+    async with Store(Path(sys.argv[1]), config=config, create=True) as store:
+        repo = DocumentRepository(store)
+        target = await repo.create(Document(content="target", uri="test://target"))
+        await repo.create(Document(content="other", uri="test://other"))
+        await store.rebuild_indexes()
+        stats = await store.documents_table.index_stats("id_idx")
+        assert stats is not None and stats.num_indexed_rows == 2
+
+        original = b"%PDF-1.7\\n" + os.urandom(int(sys.argv[2]))
+        await repo.store_originals({target.id: original})
+
+        stored = await repo.get_original_and_sha256(target.id)
+        assert stored == (original, hashlib.sha256(original).hexdigest())
+
+
+asyncio.run(main())
+"""
+
+
+def test_store_originals_writes_an_original_larger_than_the_lance_memory_pool(
+    tmp_path,
+):
+    """`store_originals` writes an original larger than the lance memory pool to an
+    indexed row."""
+    result = run_with_lance_memory_pool(
+        _STORE_ORIGINAL_OVER_POOL, 1 << 20, str(tmp_path / "db.lancedb"), str(4 << 20)
+    )
+    assert result.returncode == 0, result.stderr

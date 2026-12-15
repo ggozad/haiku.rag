@@ -395,7 +395,6 @@ class DocumentRepository:
         await (
             self.store.documents_table.merge_insert("id")
             .when_matched_update_all()
-            .use_index(False)
             .execute(source)
         )
 
@@ -459,7 +458,8 @@ class DocumentRepository:
             schema=write_source_schema(schema, columns),
         )
         # Update-only: a partial source with an insert branch is rejected.
-        # The indexed plan holds the blobs in lance's query memory pool, unspillable.
+        # The indexed plan sorts the source in lance's query memory pool and
+        # fails on a source several times the pool or a row wider than it.
         await (
             self.store.documents_table.merge_insert("id")
             .when_matched_update_all()

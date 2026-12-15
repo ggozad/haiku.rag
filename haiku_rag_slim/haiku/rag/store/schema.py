@@ -201,9 +201,8 @@ async def ensure_indexes(
     Matches on index type, not column coverage, so a BTree does not satisfy a
     declared Bitmap. Never drops or converts an index it did not declare.
     Re-creating is not free: `create_index(replace=True)` rebuilds. A declared
-    FTS index covering no rows of a populated table is rebuilt in place: it
-    serves the same broken scan path as a missing one. A covering FTS index
-    keeps its language whatever `fts_language` says.
+    FTS index covering no rows of a populated table is rebuilt in place. A
+    covering FTS index keeps its language whatever `fts_language` says.
     """
     covering: dict[str, set[str]] = {}
     fts_names: dict[str, str] = {}
@@ -228,9 +227,8 @@ async def ensure_indexes(
                     )
                     applied.append(column)
             continue
-        # lance indexes nothing when the table is empty and never catches an
-        # FTS index up on add: the scan path it then serves returns results
-        # unsorted by score, with matching rows dropped.
+        # An FTS index built on an empty table never catches up on add, and
+        # full-text search scans every row it misses.
         if isinstance(config, FTS) and not await table.count_rows():
             continue
         if present:
