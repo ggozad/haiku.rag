@@ -156,7 +156,7 @@ With the development compose file, add `-f docker-compose.dev.yml` to each comma
 
 Type a question in Chat and press Enter. Shift+Enter starts a new line, and the stop button ends an answer early. The agent's steps show while it works: its searches, and any program it wrote to count or compare across documents. Once the answer starts, they fold into one line that counts them. Click the line to open them, or its source count to reach the sources. Below the answer, a badge says whether the answer is grounded in its sources, and the sources follow.
 
-Open a source to read the cited passage. For a document with a stored original, a PDF or an image, "View in document" shows the passage highlighted on its pages. "Open in the inspector" opens the passage's chunk in a new tab. A document whose metadata carries an http(s) `url` gets a link to it, named by its host.
+Open a source to read the cited passage. For a document with a stored original, a PDF or an image, "View in document" shows the passage highlighted on its pages. For a recording it plays the cited time, from its start to its end, and a cited frame opens paused at its time. "Open in the inspector" opens the passage's chunk in a new tab. A document whose metadata carries an http(s) `url` gets a link to it, named by its host.
 
 To ask about particular documents, choose them with the "All documents" filter above the conversation. With a vision model (`qa.model.vision: true`), a question can carry images: pick, paste or drop them into the box.
 
@@ -175,6 +175,8 @@ The chip at the top right shows the ingester's state: idle, ingesting, holding f
 The Inspector lists the documents of a database, filtered by title or URI, or by a SQL filter on the documents. Open one to read its converted text, and to see its outline, chunks, original document and pictures. Original document shows every page of the stored original, and selecting a page highlights the chunks on it. The browser renders a PDF with pdf.js, and the backend renders an image's pages. Its header shows the short fields of its metadata and links its `url` when that is an http(s) address. All metadata is one click away.
 
 The agent searches and cites chunks, short passages of a document. A chunk's page shows its text, what the agent receives when a search returns it, its place on the original page, and the most similar chunks. It is the place to look when an answer cites the wrong passage or misses one.
+
+An audio or video document has no pages. Its chunks, search results, citations and video frames show their time in the recording, as `00:12:03-00:12:41`. Original document plays the stored recording in the browser, and a chunk's page plays the chunk's time. A format the browser cannot play, such as AVI, offers the file for download.
 
 ![A chunk on its original page, a scanned report from 1970](img/app-inspector-chunk.png)
 

@@ -43,6 +43,7 @@ async def evaluate_dataset(
     results_dir: Path | None = None,
     resume: Path | None = None,
     rejudge: Path | None = None,
+    concurrency: int = 1,
 ) -> None:
     if resume is not None and spec.live:
         raise ValueError("--resume applies to single-question runs, not live ones")
@@ -111,6 +112,7 @@ async def evaluate_dataset(
                 results_dir=results_dir,
                 resume=resume,
                 rejudge=rejudge,
+                concurrency=concurrency,
             )
 
 
@@ -285,6 +287,12 @@ def run(
             "Runs no capability, population or retrieval."
         ),
     ),
+    concurrency: int = typer.Option(
+        1,
+        "--concurrency",
+        min=1,
+        help="Questions answered at once in a single-question QA run.",
+    ),
 ) -> None:
     if name is not None:
         try:
@@ -323,6 +331,7 @@ def run(
             results_dir=results or default_results_path(),
             resume=resume,
             rejudge=rejudge,
+            concurrency=concurrency,
         )
     )
 

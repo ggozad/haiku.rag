@@ -11,9 +11,16 @@ from starlette.routing import Route
 from haiku.rag.client import HaikuRAG
 from haiku.rag.context import build_toc
 from haiku.rag.store.models.chunk import Chunk
+from haiku.rag.store.models.document_item import time_range
 from haiku.rag.store.schema import REQUIRED_TABLES
 from haiku.rag.utils.sql import escape_sql_string, title_or_uri_filter
-from haiku_rag_app.images import MAX_IMAGE_BYTES, checked_image, grounding_response
+from haiku_rag_app.images import (
+    MAX_IMAGE_BYTES,
+    checked_image,
+    grounding_response,
+    media_type,
+    recording_original,
+)
 
 
 async def _reader(request: Request) -> HaikuRAG:
@@ -153,6 +160,10 @@ async def get_document(request: Request) -> JSONResponse:
     assert document.id is not None
     stored = await owner.document_repository.get_original_and_sha256(document.id)
     original, pages = None, []
+    if stored is None and (
+        recording := await owner.document_repository.open_recording(document.id)
+    ):
+        original = recording_original(recording)
     if stored is not None:
         layout = await asyncio.to_thread(original_layout, stored[0])
         original = {"sha256": stored[1], "pdf": layout.pdf}
@@ -175,20 +186,25 @@ async def get_document(request: Request) -> JSONResponse:
 
 
 async def document_original(request: Request) -> Response:
-    """The stored original PDF, checked against the request's `sha256`, whole or
-    the byte range a `Range` header asks for."""
+    """The stored original PDF or recording, checked against the request's
+    `sha256`, whole or the byte range a `Range` header asks for."""
     sha256 = _requested_sha256(request)
     owner = await _reader(request)
-    original = await owner.document_repository.open_original(
-        request.path_params["document_id"]
-    )
+    document_id = request.path_params["document_id"]
+    original = await owner.document_repository.open_original(document_id)
     if original is None:
         raise HTTPException(404, "the document has no stored original")
     if original.sha256 != sha256:
         raise HTTPException(409, "the original has changed")
+    content_type = "application/pdf"
     # pdfium accepts a PDF header anywhere in the first 1024 bytes.
     if b"%PDF-" not in await original.read(0, min(original.size, 1024)):
-        raise HTTPException(404, "the original is not a PDF")
+        recording = await owner.document_repository.open_recording(document_id)
+        if recording is None:
+            raise HTTPException(404, "the original is not a PDF or a recording")
+        if recording.original.sha256 != sha256:
+            raise HTTPException(409, "the original has changed")
+        original, content_type = recording.original, media_type(recording)
     headers = {"Cache-Control": IMMUTABLE, "Accept-Ranges": "bytes"}
     span = _byte_range(request.headers.get("range"), original.size)
     start, end = span or (0, original.size - 1)
@@ -202,7 +218,7 @@ async def document_original(request: Request) -> Response:
     return StreamingResponse(
         chunks(),
         status_code=206 if span else 200,
-        media_type="application/pdf",
+        media_type=content_type,
         headers={**headers, "Content-Length": str(end - start + 1)},
     )
 
@@ -349,6 +365,7 @@ def _result_row(result) -> dict[str, Any]:
         "document_uri": result.document_uri,
         "score": result.score,
         "page_numbers": result.page_numbers,
+        "time_range": result.time_range,
         "headings": result.headings,
         "content": result.content,
     }
@@ -455,6 +472,7 @@ async def document_pictures(request: Request) -> JSONResponse:
                 if item.meta and item.meta.description
                 else None,
                 "page_numbers": sorted({p.page_no for p in item.prov}),
+                "time_range": time_range([item]),
                 "chunk_id": next(iter(chunk_index.get(item.self_ref, [])), None),
             }
             for item in doc.pictures

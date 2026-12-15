@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
 	boxStyle,
+	citationSpan,
+	mediaFragment,
 	originalUrl,
 	pageBoxesUrl,
 	pageImageUrl,
@@ -56,5 +58,47 @@ describe("original URLs", () => {
 		expect(pageBoxesUrl("my db", "doc/1", 3)).toBe(
 			"/api/backend/api/inspect/my%20db/documents/doc%2F1/pages/3/boxes",
 		);
+	});
+});
+
+describe("mediaFragment", () => {
+	it("plays a span from its start to its end", () => {
+		expect(mediaFragment({ start: 4, end: 10.5 })).toBe("#t=4,10.5");
+	});
+
+	it("opens a span without an end at its start", () => {
+		expect(mediaFragment({ start: 2, end: null })).toBe("#t=2");
+	});
+
+	it("plays the whole recording without a span", () => {
+		expect(mediaFragment(null)).toBe("");
+	});
+});
+
+describe("citationSpan", () => {
+	it("plays a citation's time range", () => {
+		expect(citationSpan([4, 4.5], ["#/texts/1"])).toEqual({
+			start: 4,
+			end: 4.5,
+		});
+	});
+
+	it("opens a citation of frames only at its start", () => {
+		expect(citationSpan([2, 2.001], ["#/pictures/0", "#/frames/2.5"])).toEqual({
+			start: 2,
+			end: null,
+		});
+	});
+
+	it("plays a frame hit with speech around it whole", () => {
+		expect(citationSpan([0, 9], ["#/pictures/0", "#/texts/0"])).toEqual({
+			start: 0,
+			end: 9,
+		});
+	});
+
+	it("leaves a citation without a time range to its grounding", () => {
+		expect(citationSpan(null, ["#/texts/0"])).toBeUndefined();
+		expect(citationSpan(undefined, undefined)).toBeUndefined();
 	});
 });

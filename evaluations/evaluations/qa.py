@@ -19,7 +19,7 @@ from evaluations.capability_runner import (
     run_capability_conversation,
     run_capability_question,
 )
-from evaluations.config import ConversationInput, DatasetSpec
+from evaluations.config import ConversationInput, DatasetSpec, ScopedQuestion
 from evaluations.evaluators import (
     ANSWER_EQUIVALENCE_RUBRIC,
     REFUSAL_ELIGIBLE_LABELS,
@@ -362,6 +362,7 @@ async def run_qa_benchmark(
     results_dir: Path | None = None,
     resume: Path | None = None,
     rejudge: Path | None = None,
+    concurrency: int = 1,
 ) -> ReportCaseFailure[str, str, dict[str, str]] | None:
     """`rejudge` judges the answers stored in a result file again, running no
     capability, for the cases whose row has an answer."""
@@ -378,6 +379,7 @@ async def run_qa_benchmark(
         document_filter,
     )
     cases, judge_config = run.cases, run.judge_config
+    run.experiment_metadata["qa_concurrency"] = concurrency
     kept = [] if resume is None else resume_rows(resume, run.experiment_metadata)
     if resume is not None:
         cases = _cases_to_rerun(cases, kept, spec.pair_key)
@@ -469,20 +471,30 @@ async def run_qa_benchmark(
             set_eval_attribute(attribute, value)
         return row["answer"]
 
-    async def answer_question(inputs: str | ConversationInput) -> str:
+    async def answer_question(
+        inputs: str | ConversationInput | ScopedQuestion,
+    ) -> str:
+        case_filter = document_filter
+        message_history = None
         if isinstance(inputs, ConversationInput):
             question = inputs.question
             message_history = prefix_to_messages(inputs.prefix)
+        elif isinstance(inputs, ScopedQuestion):
+            question = inputs.question
+            case_filter = (
+                f"({document_filter}) AND ({inputs.document_filter})"
+                if document_filter
+                else inputs.document_filter
+            )
         else:
             question = inputs
-            message_history = None
         result = await run_capability_question(
             capability_factory=run.capability_factory,
             db_path=run.db,
             config=config,
             question=question,
             capability_model=run.capability_model,
-            document_filter=document_filter,
+            document_filter=case_filter,
             message_history=message_history,
         )
         set_eval_attribute("cited_uris", result.cited_uris)
@@ -496,6 +508,7 @@ async def run_qa_benchmark(
         set_eval_attribute("n_executions", result.n_executions)
         set_eval_attribute("n_sandbox_search_calls", result.n_sandbox_search_calls)
         set_eval_attribute("n_requests", result.n_requests)
+        set_eval_attribute("tool_calls", result.tool_calls)
         set_eval_attribute("citation_status", result.citation_status)
         return result.answer
 
@@ -506,7 +519,7 @@ async def run_qa_benchmark(
         report = await evaluation_dataset.evaluate(
             answer_question if rejudge is None else stored_answer,
             name=run.eval_name,
-            max_concurrency=1
+            max_concurrency=concurrency
             if rejudge is None
             else config.evaluations.judge_max_concurrency or 1,
             progress=True,

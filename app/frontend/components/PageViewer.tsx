@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import RecordingPlayer from "@/components/RecordingPlayer";
 import { Loading } from "@/components/Status";
 import {
 	boxStyle,
@@ -9,13 +10,15 @@ import {
 	type Original,
 	originalUrl,
 	pageImageUrl,
+	type Span,
 } from "@/lib/grounding";
 import { openPdf, type PDFDocumentProxy } from "@/lib/pdf";
 import { useJson } from "@/lib/useJson";
 
-// The pages a visualize answer draws on, read again when the original changed
-// after it was read.
-export function GroundingPages({ url }: { url: string }) {
+// The pages a visualize answer draws on, or the recording it plays over `span`
+// in place of the answer's span, read again when the original changed after it
+// was read.
+export function GroundingPages({ url, span }: { url: string; span?: Span }) {
 	const [reads, setReads] = useState(0);
 	const grounding = useJson<Grounding>(url, reads);
 	const { data } = grounding;
@@ -25,6 +28,18 @@ export function GroundingPages({ url }: { url: string }) {
 	if (!data) return <Loading />;
 	if (!data.source || !data.document_id || !data.original)
 		return <p className="text-sm text-muted-foreground">{data.message}</p>;
+	const { recording } = data.original;
+	if (recording)
+		return (
+			<RecordingPlayer
+				key={data.original.sha256}
+				source={data.source}
+				documentId={data.document_id}
+				original={{ ...data.original, recording }}
+				span={span ?? data.span ?? null}
+				onStale={() => setReads((n) => n + 1)}
+			/>
+		);
 	return (
 		<PageViewer
 			source={data.source}

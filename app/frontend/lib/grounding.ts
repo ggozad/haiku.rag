@@ -21,16 +21,46 @@ export interface GroundingPage extends PageSize {
 export interface Original {
 	sha256: string;
 	pdf: boolean;
+	recording?: { type: string; video: boolean };
+}
+
+// Seconds into a recording. Without an end it opens paused at `start`.
+export interface Span {
+	start: number;
+	end: number | null;
 }
 
 // The backend's answer for chunks: their boxes by page, on the original read
-// from `source`. Pages are only those with boxes.
+// from `source`. Pages are only those with boxes. A recording's chunks have no
+// boxes and give their span instead.
 export interface Grounding {
 	source: string | null;
 	document_id: string | null;
 	original: Original | null;
 	pages: GroundingPage[];
+	span?: Span | null;
 	message: string | null;
+}
+
+// The media fragment playing `span`, or none for the whole recording.
+export function mediaFragment(span: Span | null): string {
+	if (!span) return "";
+	return span.end === null
+		? `#t=${span.start}`
+		: `#t=${span.start},${span.end}`;
+}
+
+const FRAME_REF = /^#\/(pictures|frames)\//;
+
+// A citation's span: its time range, without an end when every item it cites
+// is a frame. Undefined without a time range.
+export function citationSpan(
+	timeRange: [number, number] | null | undefined,
+	refs: string[] | undefined,
+): Span | undefined {
+	if (!timeRange) return undefined;
+	const frames = !!refs?.length && refs.every((ref) => FRAME_REF.test(ref));
+	return { start: timeRange[0], end: frames ? null : timeRange[1] };
 }
 
 const percent = (value: number) => `${Math.round(value * 1e4) / 100}%`;
