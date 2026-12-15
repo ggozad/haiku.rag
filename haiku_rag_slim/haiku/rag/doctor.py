@@ -285,11 +285,8 @@ async def _check_fts_language(store: Store) -> CheckResult:
 
 
 async def _check_fts_coverage(store: Store) -> CheckResult:
-    """An FTS index that covers no rows, and a populated table with no FTS
-    index at all, both make lance serve results unsorted by score with
-    matching rows dropped. optimize indexes the rows of an index that
-    exists; it never creates one that is absent. An index that misses some
-    rows can change FTS and hybrid scores and ranking, which warns."""
+    """Full-text search scans the rows outside the index. optimize indexes
+    the rows of an index that exists and never creates an absent one."""
     from lancedb.index import FTS
 
     uncovered: list[str] = []
@@ -323,31 +320,20 @@ async def _check_fts_coverage(store: Store) -> CheckResult:
                     f"{table_name}.{column}: {stats.num_indexed_rows} of {rows} "
                     "rows indexed"
                 )
-    if missing or uncovered:
-        return CheckResult(
-            name="fts_index_coverage",
-            severity=Severity.FAIL,
-            message=(
-                "Full-text search index does not cover its rows; FTS and "
-                "hybrid results are unsorted and incomplete."
-            ),
-            remediation=(
-                "Run 'haiku-rag rebuild --reindex' to build the index."
-                if missing
-                else "Run 'haiku-rag vacuum' to index the rows."
-            ),
-            details=missing + uncovered,
-        )
-    if partial:
+    if missing or uncovered or partial:
         return CheckResult(
             name="fts_index_coverage",
             severity=Severity.WARN,
             message=(
-                "Full-text search index does not cover every row, which can "
-                "affect FTS and hybrid scores and ranking."
+                "Full-text search index does not cover every row, and "
+                "full-text search scans the rows outside it."
             ),
-            remediation="Run 'haiku-rag rebuild --reindex' to index them.",
-            details=partial,
+            remediation=(
+                "Run 'haiku-rag vacuum' to index the rows."
+                if uncovered and not (missing or partial)
+                else "Run 'haiku-rag rebuild --reindex' to build the index."
+            ),
+            details=missing + uncovered + partial,
         )
     return CheckResult(
         name="fts_index_coverage",

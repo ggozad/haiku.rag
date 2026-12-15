@@ -6,6 +6,11 @@
 
 - `pydantic-ai-slim` requires `>=2.81.0,<2.82.0`.
 - `lancedb` 0.42.1 and `pylance` 15.0.0.
+- `doctor`'s `fts_index_coverage` warns instead of failing on a missing full-text index or one covering no rows.
+
+### Removed
+
+- FTS and hybrid searches no longer log a warning when the full-text index covers no rows.
 
 ## [0.117.0] - 2026-12-10
 

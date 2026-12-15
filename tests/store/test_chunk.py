@@ -5,7 +5,6 @@ import pytest
 from haiku.rag.client import HaikuRAG
 from haiku.rag.config import get_config
 from haiku.rag.store.models.chunk import Chunk, ChunkMetadata, SearchResult
-from tests.conftest import capture_logs
 
 
 @pytest.mark.vcr()
@@ -561,115 +560,60 @@ async def _import_one(client) -> None:
     )
 
 
-async def _add_legacy_row(client) -> None:
-    """A row written without index maintenance, as older releases wrote them."""
-    await client.store.chunks_table.add(
-        [
-            client.store.ChunkRecord(
-                document_id="doc-legacy",
-                content="a document about gardens",
-                content_fts="a document about gardens",
-                metadata="{}",
-                order=0,
-                vector=[0.1] * get_config().embeddings.model.vector_dim,
-            )
-        ]
-    )
-
-
-async def test_fts_search_warns_when_index_covers_no_rows(temp_db_path):
-    """A database whose FTS index predates its rows covers none of them;
-    searching that state warns, once."""
-    import logging
-
+async def test_fts_search_ranks_rows_outside_the_index_as_a_covering_index(
+    tmp_path,
+):
+    """Rows outside the FTS index, and rows of a table without one, score and
+    rank as under a covering index."""
     from lancedb.index import FTS
 
-    from haiku.rag.store.repositories import chunk as chunk_module
+    vector = [0.1] * get_config().embeddings.model.vector_dim
+    texts = [
+        "gardens " * repeat + "filler words " * pad
+        for repeat, pad in [(1, 6), (3, 2), (2, 9), (5, 1), (1, 1), (4, 7)]
+    ]
 
-    async with HaikuRAG(
-        db_path=temp_db_path, config=get_config(), create=True
-    ) as client:
-        await client.store.chunks_table.create_index(
-            "content_fts", config=FTS(with_position=True, remove_stop_words=False)
-        )
-        await _add_legacy_row(client)
+    async def ranking(indexed_before: int | None) -> list[tuple[str, float]]:
+        """Ranks `texts` with the FTS index built after `indexed_before` rows."""
+        async with HaikuRAG(
+            db_path=str(tmp_path / f"{indexed_before}.lancedb"),
+            config=get_config(),
+            create=True,
+        ) as client:
+            table = client.store.chunks_table
+            for order, text in enumerate([*texts, None]):
+                if order == indexed_before:
+                    await table.create_index(
+                        "content_fts",
+                        config=FTS(with_position=True, remove_stop_words=False),
+                    )
+                if text is None:
+                    break
+                await table.add(
+                    [
+                        client.store.ChunkRecord(
+                            document_id=f"doc-{order}",
+                            content=text,
+                            content_fts=text,
+                            metadata="{}",
+                            order=0,
+                            vector=vector,
+                        )
+                    ]
+                )
+            if indexed_before is not None:
+                stats = await table.index_stats("content_fts_idx")
+                assert stats.num_indexed_rows == indexed_before
+            results = await client.chunk_repository.search(
+                "gardens", limit=3, search_type="fts"
+            )
+            return [(chunk.content, round(score, 6)) for chunk, score in results]
 
-        with capture_logs(chunk_module.logger, logging.WARNING) as records:
-            await client.chunk_repository.search("gardens", search_type="fts")
-            await client.chunk_repository.search("gardens", search_type="fts")
-
-        warned = [r for r in records if "covers 0 rows" in r.getMessage()]
-        assert len(warned) == 1
-
-
-async def test_fts_search_warns_when_index_is_missing(temp_db_path, monkeypatch):
-    import logging
-
-    from lancedb.table import AsyncTable
-
-    from haiku.rag.store.repositories import chunk as chunk_module
-
-    original = AsyncTable.list_indices
-
-    async def no_chunk_indices(self):
-        if self.name == "chunks":
-            return []
-        return await original(self)
-
-    async with HaikuRAG(
-        db_path=temp_db_path, config=get_config(), create=True
-    ) as client:
-        await _import_one(client)
-        monkeypatch.setattr(AsyncTable, "list_indices", no_chunk_indices)
-
-        with capture_logs(chunk_module.logger, logging.WARNING) as records:
-            await client.chunk_repository.search("gardens", search_type="fts")
-
-        warned = [
-            r.getMessage()
-            for r in records
-            if "No full-text search index" in r.getMessage()
-        ]
-        assert len(warned) == 1
-        assert "rebuild --embed-only" in warned[0]
-        assert "vacuum" not in warned[0]
-
-
-async def test_fts_search_does_not_warn_when_index_covers_rows(temp_db_path):
-    import logging
-
-    from haiku.rag.store.repositories import chunk as chunk_module
-
-    async with HaikuRAG(
-        db_path=temp_db_path, config=get_config(), create=True
-    ) as client:
-        await _import_one(client)
-        await client.store.vacuum(retention_seconds=0)
-
-        with capture_logs(chunk_module.logger, logging.WARNING) as records:
-            results = await client.chunk_repository.search("gardens", search_type="fts")
-
-        assert results
-        assert not records
-
-
-async def test_fts_coverage_check_failure_does_not_break_search(temp_db_path):
-    """The coverage check is a diagnostic: a metadata failure must not take
-    the search down with it."""
-    from lancedb.table import AsyncTable
-
-    async def boom(self):
-        raise RuntimeError("metadata unavailable")
-
-    async with HaikuRAG(
-        db_path=temp_db_path, config=get_config(), create=True
-    ) as client:
-        await _import_one(client)
-
-        with patch.object(AsyncTable, "list_indices", boom):
-            results = await client.chunk_repository.search("gardens", search_type="fts")
-
-        assert results
+    covered = await ranking(len(texts))
+    assert [text for text, _ in covered] != texts[:3]
+    assert len({score for _, score in covered}) == 3
+    for indexed_before in (0, 3, None):
+        assert await ranking(indexed_before) == covered
 
 
 async def test_create_assigns_the_id_when_index_maintenance_fails(temp_db_path):
@@ -697,46 +641,6 @@ async def test_create_assigns_the_id_when_index_maintenance_fails(temp_db_path):
 
         assert chunk.id is not None
         assert await client.store.chunks_table.count_rows() == 1
-
-
-async def test_fts_search_on_an_empty_table_does_not_suppress_later_warnings(
-    temp_db_path,
-):
-    """An empty table proves nothing about coverage, so searching it must not
-    spend the once-per-repository check."""
-    import logging
-
-    from lancedb.index import FTS
-
-    from haiku.rag.store.repositories import chunk as chunk_module
-
-    async with HaikuRAG(
-        db_path=temp_db_path, config=get_config(), create=True
-    ) as client:
-        await client.store.chunks_table.create_index(
-            "content_fts", config=FTS(with_position=True, remove_stop_words=False)
-        )
-        await client.chunk_repository.search("gardens", search_type="fts")
-        await _add_legacy_row(client)
-
-        with capture_logs(chunk_module.logger, logging.WARNING) as records:
-            await client.chunk_repository.search("gardens", search_type="fts")
-
-        assert any("covers 0 rows" in r.getMessage() for r in records)
-
-
-async def test_fts_search_does_not_warn_on_an_empty_table(temp_db_path):
-    import logging
-
-    from haiku.rag.store.repositories import chunk as chunk_module
-
-    async with HaikuRAG(
-        db_path=temp_db_path, config=get_config(), create=True
-    ) as client:
-        with capture_logs(chunk_module.logger, logging.WARNING) as records:
-            await client.chunk_repository.search("gardens", search_type="fts")
-
-        assert not records
 
 
 async def test_search_populates_embeddings_only_when_asked(temp_db_path):

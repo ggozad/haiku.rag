@@ -233,28 +233,29 @@ async def test_missing_table_fails_without_opening_store(temp_db_path):
     assert "documents" in tables.details
 
 
-async def test_missing_fts_index_fails(temp_db_path):
+async def test_missing_fts_index_warns(temp_db_path):
     """optimize indexes the rows of an index that exists; it never creates a
     missing one, so the remediation has to build it."""
     await _build_db(temp_db_path, fts_index=None)
     report = await run_doctor(_config(), temp_db_path, {})
     result = _result(report, "fts_index_coverage")
-    assert result.severity is Severity.FAIL
+    assert result.severity is Severity.WARN
     assert "chunks.content_fts" in result.details[0]
     assert "no index over 1 rows" in result.details[0]
     assert "rebuild --reindex" in (result.remediation or "")
     assert "vacuum" not in (result.remediation or "")
-    assert report.failed
+    assert not report.failed
 
 
-async def test_fts_index_covering_no_rows_fails(temp_db_path):
+async def test_fts_index_covering_no_rows_warns(temp_db_path):
     """The state a bulk write without a closing vacuum leaves behind."""
     await _build_db(temp_db_path, fts_index="empty")
     report = await run_doctor(_config(), temp_db_path, {})
     result = _result(report, "fts_index_coverage")
-    assert result.severity is Severity.FAIL
+    assert result.severity is Severity.WARN
     assert "0 of 1 rows indexed" in result.details[0]
     assert "vacuum" in (result.remediation or "")
+    assert not report.failed
 
 
 async def test_fts_index_missing_rows_warns(temp_db_path):
@@ -336,7 +337,7 @@ async def test_fts_language_skips_an_index_without_details(temp_db_path, monkeyp
 async def test_fts_language_and_coverage_report_separately(temp_db_path):
     await _build_db(temp_db_path, fts_index="empty")
     report = await run_doctor(_greek_config(), temp_db_path, {})
-    assert _result(report, "fts_index_coverage").severity is Severity.FAIL
+    assert _result(report, "fts_index_coverage").severity is Severity.WARN
     assert _result(report, "fts_index_language").severity is Severity.WARN
 
 
