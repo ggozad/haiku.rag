@@ -29,7 +29,7 @@ docker compose up -d
 
 Four services run: a backend that reads the databases, the [ingester](ingester/index.md), which writes them, docling-serve, which converts documents for the ingester, and the frontend.
 
-The compose file names the images of its own release. `HAIKU_RAG_VERSION` in `.env` selects another release for all three. The backend opens a database only when its haiku.rag version supports the database's schema, so keep the backend and the ingester on one release.
+The compose file names the images of its own release. `HAIKU_RAG_VERSION` in `.env` selects another release for all three. docling-serve is paired with the release too: an older release needs the docling-serve image named in its own compose file. The backend opens a database only when its haiku.rag version supports the database's schema, so keep the backend and the ingester on one release.
 
 To build the images from the checkout instead, use the development compose file, which also reloads the backend's code on change:
 

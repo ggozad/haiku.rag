@@ -23,7 +23,6 @@ members = [
     "haiku-rag-evals",
     "haiku-rag-slim",
 ]
-excludes = ["opencv-python"]
 
 [[package]]
 name = "accelerate"
@@ -1130,32 +1129,32 @@ wheels = [
 
 [[package]]
 name = "doclang"
-version = "0.10.1"
+version = "0.11.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "lxml" },
     { name = "typer" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/48/09/e2b79f631d5799804fd06402b7d8aa5d6c54da455298fecdca3398d7b3de/doclang-0.10.1.tar.gz", hash = "sha256:c0efb5be0986b89c4f0f7f1472f3d310f78e7f0e29717c0477b64f7e622372e8", size = 105184, upload-time = "2026-11-20T12:56:43.667Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/d5/01/ee2a284f60468dcf988c114fbf8dfcce0e3de4461f91fd139a9c8214409c/doclang-0.11.0.tar.gz", hash = "sha256:f360ef8433e789d393d0bcdd731c9bef0c74a80518cb6321aaf7bb7142a727a4", size = 116612, upload-time = "2026-12-04T15:21:44.958Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/34/3c/82c655c0d9d2034745083492c6c798cc1977f7bc2595acde7e92213ab1f1/doclang-0.10.1-py3-none-any.whl", hash = "sha256:8c5c0b2d892fd01bb05dc9e1158720cc5a652b56592681523c590ceff94faeee", size = 114110, upload-time = "2026-11-20T12:56:42.593Z" },
+    { url = "https://files.pythonhosted.org/packages/5b/24/3aa477b6eb4061dd6c94e13eec0dd219b41e12d20830fed7c3a51bade90a/doclang-0.11.0-py3-none-any.whl", hash = "sha256:5ed135da821d9a238debd564135995f357c4f7be767dc0b71f36329ba272c5d5", size = 127742, upload-time = "2026-12-04T15:21:43.478Z" },
 ]
 
 [[package]]
 name = "docling"
-version = "2.152.0"
+version = "2.159.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "docling-slim", extra = ["standard"] },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/3c/5a/660f1f1950031c17d31d6b753d56def4fe4f68b07b345e8d9ce31d7def46/docling-2.152.0.tar.gz", hash = "sha256:bfd9904c0489a5c7688c4ca99ee3387c8c61ad4ac12de3b65235da40ea11c271", size = 9316, upload-time = "2026-11-23T13:33:05.14Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/ef/8b/6d42dc9bd559b411a4f913943c749e61fcb61a8fee5a083527064d29190d/docling-2.159.0.tar.gz", hash = "sha256:eba77583742b23922813cbb60b2caa4b6aad786d0e4674c3ee4a99458f30d112", size = 9314, upload-time = "2026-12-14T09:59:57.737Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/71/e3/6d24b6b5e832f9c203aa3e9bff364d866a970d5224780cfb1824a49d2e5a/docling-2.152.0-py3-none-any.whl", hash = "sha256:0a88b84d2bfb4f0654232e58d6a8c14e4516d6a3bb1b7053162fd21f3ea12f0e", size = 5366, upload-time = "2026-11-23T13:33:03.935Z" },
+    { url = "https://files.pythonhosted.org/packages/66/20/122be030d1e3523abd7c500ee884804d39952118b7c78759790616b6e20e/docling-2.159.0-py3-none-any.whl", hash = "sha256:74df72116d8d6bee8ac407eb10b639244bf0b7318b505eb15c77d373b3dc4df3", size = 5367, upload-time = "2026-12-14T09:59:56.739Z" },
 ]
 
 [[package]]
 name = "docling-core"
-version = "2.108.0"
+version = "2.110.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "defusedxml" },
@@ -1173,9 +1172,9 @@ dependencies = [
     { name = "typer" },
     { name = "typing-extensions" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/d1/bf/c33b425d1d38816225090c1f9564d8b9cf2bc8db95c66488a755c64bb663/docling_core-2.108.0.tar.gz", hash = "sha256:14176b28ec993584207b3b84dcc0cbd1c6f258cf66e2621f4fcee00d3301ab2b", size = 525056, upload-time = "2026-11-20T14:35:28.14Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/d8/27/59959b664299680ed8d8e1f7291a815cd23b899a2b3eb0fb9710e8af552b/docling_core-2.110.0.tar.gz", hash = "sha256:3b3f0862d40e1621c50e2294fcdc439f7cd1360798745ba2582a6b5176973f8d", size = 560836, upload-time = "2026-12-07T17:07:37.792Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/b4/ff/2b5e353fb307916e0927692a5fe40285ce035f396e25f1cc3721cb1dbf5c/docling_core-2.108.0-py3-none-any.whl", hash = "sha256:ffda59d5f497aa2cf4d9b17fc706ea89a9e160ca0fdc502560bb31980d9c9036", size = 358558, upload-time = "2026-11-20T14:35:26.48Z" },
+    { url = "https://files.pythonhosted.org/packages/94/77/23a7aef16a395c8811e07d5130bdbe4c87ad46939ae217850d8bdd3f31b3/docling_core-2.110.0-py3-none-any.whl", hash = "sha256:2f16100582f6abc4d8407acb8101471223288c6f3a2730f507ef529d2e4136b8", size = 371855, upload-time = "2026-12-07T17:07:36.19Z" },
 ]
 
 [package.optional-dependencies]
@@ -1191,7 +1190,7 @@ chunking = [
 
 [[package]]
 name = "docling-ibm-models"
-version = "4.0.4"
+version = "4.0.5"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "huggingface-hub" },
@@ -1202,14 +1201,14 @@ dependencies = [
     { name = "torchvision" },
     { name = "transformers" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/d6/12/e4bc8e9c5304187b7adfca37deabda3f1a27f3a7834dd7d4d15f5c00de97/docling_ibm_models-4.0.4.tar.gz", hash = "sha256:f10cbcd2986ab3f55ac87890bda04353c10d312074433f1c8885cc33b33c3c13", size = 77657, upload-time = "2026-10-21T11:34:14.258Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/21/a9/577d90acf8de70df96cb2624c92838e1e49e979330a8efdcdc8bab396b92/docling_ibm_models-4.0.5.tar.gz", hash = "sha256:7fbeb513e2a8d59b03e799711d90ab2f7821c8c07b7415bf5a61542d50b31bed", size = 77643, upload-time = "2026-11-25T16:29:40.251Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/c4/69/b0f364a2906952a5741b5261659689bc8387f447db54cb3c26d411223ba1/docling_ibm_models-4.0.4-py3-none-any.whl", hash = "sha256:5236a13d440135aa074e211981529424f7fd15acf7938c38431381e623430a3e", size = 69401, upload-time = "2026-10-21T11:34:12.779Z" },
+    { url = "https://files.pythonhosted.org/packages/c0/75/1fdd477c9c1ba3fbd8f44b29c1f4f4899d49f57789b46da7fbae181d5356/docling_ibm_models-4.0.5-py3-none-any.whl", hash = "sha256:76790479dd6439b6240e1e6fae30038f1dd9c975d45413dff9ab8267e8ebbdc3", size = 69300, upload-time = "2026-11-25T16:29:39.096Z" },
 ]
 
 [[package]]
 name = "docling-parse"
-version = "7.27.1"
+version = "7.29.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "docling-core" },
@@ -1217,33 +1216,33 @@ dependencies = [
     { name = "pydantic" },
     { name = "pywin32", marker = "sys_platform == 'win32'" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/ce/64/6b9792f00e05bf11a5026d6450de0ca85d4daead256304a97a78878b28b9/docling_parse-7.27.1.tar.gz", hash = "sha256:87de922e094f1355040abfa855ef5ea9994ea7edc1ad3675151dd0582441d711", size = 7347701, upload-time = "2026-11-22T06:58:57.301Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/54/5c/ef8ee4b59a2ee41b3d006624e11b7872a2b6c17582c91b6a8128fa592cb0/docling_parse-7.29.1.tar.gz", hash = "sha256:ba75177b38aecae9849e1bb7d8b0b078017e54abc6e6df349035dcd89d995ec9", size = 7562512, upload-time = "2026-12-11T14:33:28.038Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/f1/b5/82d449c4571b673f7e8e8b3ea364525e4427050582d37dddda5e603273b2/docling_parse-7.27.1-cp312-cp312-macosx_14_0_arm64.whl", hash = "sha256:96e4d0b730eaf45e7ab3abfb8dbe2fb2e3de2ec4605407fa77fe9825bed73dda", size = 9903174, upload-time = "2026-11-22T06:58:13.83Z" },
-    { url = "https://files.pythonhosted.org/packages/6e/5f/3d7e2997935f3e39ba5f993685667943e1d63bf60cf085a78ccd8ddf1cd6/docling_parse-7.27.1-cp312-cp312-manylinux_2_26_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:a3f01d826f2d8ad8e6b5abb28ceafedd12f8f38b188243f5fd3006538be8ece9", size = 10647506, upload-time = "2026-11-22T06:58:15.718Z" },
-    { url = "https://files.pythonhosted.org/packages/2a/5f/937553a18836bbc115000818f0f3b2ecd6b8ab6d65fd29c4deb7a7f798e8/docling_parse-7.27.1-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:1519478db6914122326f065ce7f3e2064c5d95d71117a31fdb5d48e3567c4cd4", size = 11076065, upload-time = "2026-11-22T06:58:17.51Z" },
-    { url = "https://files.pythonhosted.org/packages/16/35/056b4715d72abc61e7dd95bedc51e5df68dd6337ace709ae6c56298166e8/docling_parse-7.27.1-cp312-cp312-win_amd64.whl", hash = "sha256:9f5fb1029873c4b2600e52770c175b2e7b1b72913d78f834beb2c28d0f128d98", size = 12117089, upload-time = "2026-11-22T06:58:19.865Z" },
-    { url = "https://files.pythonhosted.org/packages/86/92/565c7695b24bf13c822a5800b2e4a2377afd94518825a4e6e26a60ab4958/docling_parse-7.27.1-cp312-cp312-win_arm64.whl", hash = "sha256:f9add1439da711f12f729ebb55635f696a7dab76bb45f7219969731664876c2b", size = 9422103, upload-time = "2026-11-22T06:58:21.584Z" },
-    { url = "https://files.pythonhosted.org/packages/dc/93/e0ea794a0163717e51ae842c790db36bb38944d29f819762167eb8090eba/docling_parse-7.27.1-cp313-cp313-macosx_14_0_arm64.whl", hash = "sha256:3d24e8c6d5c9b43b8d17cee6a9e606bc6b17e87207d3e75a93462dc2cce4ddb0", size = 9903258, upload-time = "2026-11-22T06:58:23.499Z" },
-    { url = "https://files.pythonhosted.org/packages/ba/92/1da0d047c65d3bdab92ea46e3ece6dbc7886d4a5b455d1fd281dc9a369b3/docling_parse-7.27.1-cp313-cp313-manylinux_2_26_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:950490af2f73583268401415602c8d5e85dc38e1b0e8ed9731318d61962c687c", size = 10647483, upload-time = "2026-11-22T06:58:25.686Z" },
-    { url = "https://files.pythonhosted.org/packages/01/5a/b56a32b539e947f4a534936f2630546aff92b8f7edb1940f3e3d6daa5154/docling_parse-7.27.1-cp313-cp313-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:4f77de7ef4d94c31fbd0d04d08aa771090ea4cd52835f5a52732f8fd3ec871c6", size = 11075866, upload-time = "2026-11-22T06:58:27.705Z" },
-    { url = "https://files.pythonhosted.org/packages/4f/7e/d5192cfac73e523ff9ffa85dd58f811b60b0d18515bc44a237597694a09f/docling_parse-7.27.1-cp313-cp313-win_amd64.whl", hash = "sha256:053573a4b0a92849434800da305fb2b476a8803f730dce997a345dd8783ebc79", size = 12117139, upload-time = "2026-11-22T06:58:29.731Z" },
-    { url = "https://files.pythonhosted.org/packages/56/74/053e7aa3faddae14746b19e25f3253b9c311f0697ddd0aec08628ed7d375/docling_parse-7.27.1-cp313-cp313-win_arm64.whl", hash = "sha256:2b315c06e08e0fab6d003b089ffd1d2fa57401d73a6c9f6492143b21240513e8", size = 9422197, upload-time = "2026-11-22T06:58:31.978Z" },
-    { url = "https://files.pythonhosted.org/packages/f8/48/252d308b01405389781d3787ad0490b17f71e41fe676da0a8b3327ea6a1d/docling_parse-7.27.1-cp314-cp314-macosx_14_0_arm64.whl", hash = "sha256:550157fc738e1baa9d00f07a48c7fad57eb342b36578a8a2648da8bed48b9b4d", size = 9904237, upload-time = "2026-11-22T06:58:33.873Z" },
-    { url = "https://files.pythonhosted.org/packages/1e/49/801ec0d38147776e681a1956d5ab12a23f9af26ed681ca05b9a7957a50c2/docling_parse-7.27.1-cp314-cp314-manylinux_2_26_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:4099ca1cd6d297897243389132bf76f2c7481484a2f29efff0e7112245de6b9b", size = 10648350, upload-time = "2026-11-22T06:58:35.65Z" },
-    { url = "https://files.pythonhosted.org/packages/6e/d6/69617e549d86cae7909bf28ce9e759b75132726808501b5afc1cef1e3545/docling_parse-7.27.1-cp314-cp314-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:dd0931704d8a4027ffcbdb76a3d8a450bbd7b05e8df5283ae243d01c4f0e9fd2", size = 11076334, upload-time = "2026-11-22T06:58:37.68Z" },
-    { url = "https://files.pythonhosted.org/packages/dc/80/7f37dae0e37bdeb029e42c8ae98912c4030c86faf188ab8a93563cbbb047/docling_parse-7.27.1-cp314-cp314-win_amd64.whl", hash = "sha256:45144f85d2cee6d8684ce94e9f050e3885ba1c6a9ed71b95b30c9d284e57c493", size = 12560216, upload-time = "2026-11-22T06:58:39.562Z" },
-    { url = "https://files.pythonhosted.org/packages/75/07/a222e1d80b338b5fe99cdccedc4a4bd9c98ea8bdfb4e4524c1286df37120/docling_parse-7.27.1-cp314-cp314-win_arm64.whl", hash = "sha256:cd0ed74a3faab9e458653e2b563b65b90a12ec3a048546371d4a0fbd818cfa9f", size = 9802903, upload-time = "2026-11-22T06:58:41.393Z" },
-    { url = "https://files.pythonhosted.org/packages/c6/2c/29d4b878652269d61e6f4ff7208a483792ee767e6eba2c3abc54b71efaaa/docling_parse-7.27.1-cp315-cp315-macosx_14_0_arm64.whl", hash = "sha256:e064d8d7931a668947dec119805fffb75c568603c986ae84299c9002e4280e94", size = 9904252, upload-time = "2026-11-22T06:58:43.293Z" },
-    { url = "https://files.pythonhosted.org/packages/42/85/5acd12b83a0c0abef954d24ec418705f20865efdab754d6c4a7eb90a8ea6/docling_parse-7.27.1-cp315-cp315-manylinux_2_26_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:7038f9c2d06a3920d95f85c4ed9414811e3f4c5a99207c4d48f3d8cb0e9539fc", size = 10648353, upload-time = "2026-11-22T06:58:48.38Z" },
-    { url = "https://files.pythonhosted.org/packages/a8/18/d4da8f0d8cb90fa08feac6e7dbe29d3a193ac50879e217a33fa20aedd3ce/docling_parse-7.27.1-cp315-cp315-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:e8355aa79d8e6bc6a605c82f10731e4f8aae0977c7d8a518eadae3c7f08e0d80", size = 11076326, upload-time = "2026-11-22T06:58:50.772Z" },
-    { url = "https://files.pythonhosted.org/packages/cd/a5/e9a5f9d2ebf30e0e074f7599521548153c32e89bb3853f853579d9e7b058/docling_parse-7.27.1-cp315-cp315-win_amd64.whl", hash = "sha256:c036b06c1d0d6dc7c422de3608be42bb3b9d1ecf40ea11303192ebf5b35d2623", size = 12560234, upload-time = "2026-11-22T06:58:53.587Z" },
-    { url = "https://files.pythonhosted.org/packages/b0/8a/1bffdff00102cf32ba43f08e19db893f90cc7a844b5cf3fdfce5645106bd/docling_parse-7.27.1-cp315-cp315-win_arm64.whl", hash = "sha256:9c42d583faf63e35858246b8941995dd38718869d325e4b4a8b868352332ae27", size = 9802862, upload-time = "2026-11-22T06:58:55.551Z" },
+    { url = "https://files.pythonhosted.org/packages/93/1a/020d999c3f24b33531f56f42e72ef3894d1a568b187fb456c95598f12c22/docling_parse-7.29.1-cp312-cp312-macosx_14_0_arm64.whl", hash = "sha256:6c2d34b88c3fba6349327a18a4e87908a1d9192aced7b09a7e1f97a9487352d5", size = 10371846, upload-time = "2026-12-11T14:32:45.864Z" },
+    { url = "https://files.pythonhosted.org/packages/94/f5/87acad81f2ba291643707234c664473b49d430613faf80819eed385c0f42/docling_parse-7.29.1-cp312-cp312-manylinux_2_26_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:2867790aa094d4c70543be557ced1459b72d40dc5a6c7668910b0b07679060c2", size = 11180445, upload-time = "2026-12-11T14:32:48.116Z" },
+    { url = "https://files.pythonhosted.org/packages/1e/b7/63325cb92d9eec3ee761a2958e3a5fc95661bab53545d2d919237d02c671/docling_parse-7.29.1-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:84439d324a8b9fbda2ca0536d17555975bed95514a8506aa751325773bd8b1d1", size = 11673553, upload-time = "2026-12-11T14:32:50.528Z" },
+    { url = "https://files.pythonhosted.org/packages/73/f9/4ff25a16fcccd2c6ff634061d6175fac63718c55cdbf8aeca0acea66b0b7/docling_parse-7.29.1-cp312-cp312-win_amd64.whl", hash = "sha256:800748997c84079ac63bfec1da64e526b0d922d8548b3a816150fb9b23df22fd", size = 12691328, upload-time = "2026-12-11T14:32:52.603Z" },
+    { url = "https://files.pythonhosted.org/packages/7a/20/c5b9c9b957a3ae0e80885e189574db10cb8bd4963da224051f9ccb4a4c33/docling_parse-7.29.1-cp312-cp312-win_arm64.whl", hash = "sha256:b44c8c4f5eb4430d7ddac2f20bdbf13870c582bb34a73d4846f4803e3546be3a", size = 9873881, upload-time = "2026-12-11T14:32:54.641Z" },
+    { url = "https://files.pythonhosted.org/packages/4c/c0/65711a72c97ddac2fd25d7025732e768552b711ea6ca9975a9dce5ce6386/docling_parse-7.29.1-cp313-cp313-macosx_14_0_arm64.whl", hash = "sha256:a187e9810a16ace40fc19ee6a316a9f7d2d7d51a1d36f409a9683da64eb2d643", size = 10371684, upload-time = "2026-12-11T14:32:57.046Z" },
+    { url = "https://files.pythonhosted.org/packages/e7/5c/8dc25ff0520437c40dddb6bb92eb1030d8a274981c2e73209530f29f61a4/docling_parse-7.29.1-cp313-cp313-manylinux_2_26_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:6788d6adc09d69d1bab7e421acc1cddb1cd55973fd9c2b6f2941a75015612b30", size = 11180662, upload-time = "2026-12-11T14:32:59.283Z" },
+    { url = "https://files.pythonhosted.org/packages/86/71/a02cf71aa0a1392be73bb2c1cf40d4126309d4a1c5d50761e8fa838bc653/docling_parse-7.29.1-cp313-cp313-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:698cdf0651f8a5ffab739045ba54f98f246ea3f0f37c3d369a52d633bf565109", size = 11673141, upload-time = "2026-12-11T14:33:01.511Z" },
+    { url = "https://files.pythonhosted.org/packages/43/fa/1f77997b9364d162da603d0c4f5b283f0a5e581d6effd1c6f2e84d5bcf9a/docling_parse-7.29.1-cp313-cp313-win_amd64.whl", hash = "sha256:6bc8496fe2e0e259096450d0ba93244b7e3e13a57b478e1071178e4828fa2b94", size = 12691233, upload-time = "2026-12-11T14:33:03.535Z" },
+    { url = "https://files.pythonhosted.org/packages/ad/05/a56cef18b74f0ef480524c7bfaeac7e929853d2cf57a097dcd115d2ac79a/docling_parse-7.29.1-cp313-cp313-win_arm64.whl", hash = "sha256:81825d00605f6ccbb2bb903ad93c1f99fb1c54315c2283b604a94368a0ff68e7", size = 9873969, upload-time = "2026-12-11T14:33:05.446Z" },
+    { url = "https://files.pythonhosted.org/packages/49/ee/93e70f4ec3a68169809d0e44d15713ec6cd256a650af752e296d27e0d58f/docling_parse-7.29.1-cp314-cp314-macosx_14_0_arm64.whl", hash = "sha256:9ecc0a5e2c742167685c70dcf7c9e5bcced6e35d659cd18cfdd0c6b36501c3da", size = 10373176, upload-time = "2026-12-11T14:33:07.386Z" },
+    { url = "https://files.pythonhosted.org/packages/6f/bd/e0b60bf7bbda8d8ab8b1e51db97620bd19c38718998c527dc9385db64302/docling_parse-7.29.1-cp314-cp314-manylinux_2_26_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:ecd68cb87d10540faececeac56eb8779f1beb957da07163de756204257c33546", size = 11182379, upload-time = "2026-12-11T14:33:09.635Z" },
+    { url = "https://files.pythonhosted.org/packages/cc/82/9636d1d732621c7419a2f97afb42be03756a0c61a0bf3e9ce5755d315849/docling_parse-7.29.1-cp314-cp314-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:b0ee4b2ee2d1f54b4e296df597908825ef22de93997041943ac2c18af734ecf3", size = 11673716, upload-time = "2026-12-11T14:33:11.699Z" },
+    { url = "https://files.pythonhosted.org/packages/84/98/e882ea1f15e68f9154bc81fd1a242cf0f3b7d248efff968ebc32d9d8a193/docling_parse-7.29.1-cp314-cp314-win_amd64.whl", hash = "sha256:270314674cc99d8716c591cb458fbaf50d83b5ec0d38a74dfdd6e60ae8d78fc7", size = 13144423, upload-time = "2026-12-11T14:33:13.89Z" },
+    { url = "https://files.pythonhosted.org/packages/61/d2/33588c81fe1248511aca26e3e5f36474b9d618cb3af4135916ca3914a2bd/docling_parse-7.29.1-cp314-cp314-win_arm64.whl", hash = "sha256:135478a32c7a6f4c86895ff12a2a5f9d33955eaf0a2d0c27345729d75df7a727", size = 10268358, upload-time = "2026-12-11T14:33:15.886Z" },
+    { url = "https://files.pythonhosted.org/packages/c2/cf/736f44e737df8a9655196995cf48eb59ae533e576a83c9a86b314969861a/docling_parse-7.29.1-cp315-cp315-macosx_14_0_arm64.whl", hash = "sha256:35f2db07c5be353bd06df8954ff1167a37923dbbcbbfd1395ed081a91e1fb251", size = 10373200, upload-time = "2026-12-11T14:33:17.854Z" },
+    { url = "https://files.pythonhosted.org/packages/b4/f2/5479aab0383722adb24f5b294cbee4e15e6ba2a3a6fa261e1ab8d0a6e0f9/docling_parse-7.29.1-cp315-cp315-manylinux_2_26_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:4a7fc72208909707a5761d7e853f43eedab6b6ef875ac2182a9bbb8f0503e113", size = 11182376, upload-time = "2026-12-11T14:33:19.639Z" },
+    { url = "https://files.pythonhosted.org/packages/b4/cc/cc028dcd88fc324cd18a0907d55a5e064cfda372d53142431aa726aacb62/docling_parse-7.29.1-cp315-cp315-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:66bbeb689065f23991379b31d9aaee53a894dd3a5f856155e43d1ac696952d12", size = 11673711, upload-time = "2026-12-11T14:33:21.792Z" },
+    { url = "https://files.pythonhosted.org/packages/83/b6/cb941452bd3114b4313b310fb79d4f844866d9f09d3c752f1ce46cc545ef/docling_parse-7.29.1-cp315-cp315-win_amd64.whl", hash = "sha256:b7bf1723c20544eaa7d0367ab325a468ac295163e774e142fee65b2021de4578", size = 13144461, upload-time = "2026-12-11T14:33:23.889Z" },
+    { url = "https://files.pythonhosted.org/packages/d7/d2/9be84c0b1a7fdbd7b1768b9a25a3de1bc13c22770ab8f7465e315397582b/docling_parse-7.29.1-cp315-cp315-win_arm64.whl", hash = "sha256:c8ded03bc428aca1c190f974a742cd4ec2584d16a62b6bbcaf6f42a1fd9cbd72", size = 10268361, upload-time = "2026-12-11T14:33:25.881Z" },
 ]
 
 [[package]]
 name = "docling-slim"
-version = "2.152.0"
+version = "2.159.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "certifi" },
@@ -1256,9 +1255,9 @@ dependencies = [
     { name = "requests" },
     { name = "tqdm" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/e9/8b/57f8749209294b03376ba96fec7f0dc0569a2e222152258a0af9dff96f04/docling_slim-2.152.0.tar.gz", hash = "sha256:0ca80a276de1fa07cc42fedcced76176273bf1afc8c71e1f0d93583426052d12", size = 1079749, upload-time = "2026-11-23T13:31:43.25Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/fb/1e/c510a76a7b1b85852294c7b6b8652d9d38665bdee2bac5ef4a71149851e5/docling_slim-2.159.0.tar.gz", hash = "sha256:e8056c750f4f4f36152aa862a4025a62eb297ff0e2941c3f1cc3109ffed5d525", size = 1222204, upload-time = "2026-12-14T09:58:35.487Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/51/fd/ba7f060a559a336877769a4e1cad3efdc386061bdedc2747ab819626b6af/docling_slim-2.152.0-py3-none-any.whl", hash = "sha256:573edc5eae33f7ff29120636a78b6ce9e3205a927bedbb4b3501e3410a467349", size = 1291752, upload-time = "2026-11-23T13:31:41.079Z" },
+    { url = "https://files.pythonhosted.org/packages/e5/2c/28f1a4ba7e1ea3aef7b0bc9dee93ee6bfacd226a937ade4223c08bdf603a/docling_slim-2.159.0-py3-none-any.whl", hash = "sha256:2e86cdd179995170e10eecdc3b990d9c4faa8f9ed7c5a71475d81fce455c5f14", size = 1451060, upload-time = "2026-12-14T09:58:33.186Z" },
 ]
 
 [package.optional-dependencies]
@@ -1271,6 +1270,7 @@ standard = [
     { name = "docling-parse" },
     { name = "httpx" },
     { name = "huggingface-hub" },
+    { name = "jsonschema" },
     { name = "mail-parser" },
     { name = "marko" },
     { name = "numpy" },
@@ -1964,6 +1964,7 @@ docling = [
     { name = "docling-parse" },
     { name = "onnxruntime" },
     { name = "opencv-python-headless" },
+    { name = "rapidocr" },
     { name = "transformers" },
 ]
 google = [
@@ -2013,10 +2014,10 @@ requires-dist = [
     { name = "asyncpg", marker = "extra == 'ingester'", specifier = ">=0.29" },
     { name = "charset-normalizer", specifier = ">=3.4.0" },
     { name = "cohere", marker = "extra == 'cohere'", specifier = ">=5.21.1" },
-    { name = "docling", marker = "extra == 'docling'", specifier = "==2.152.0" },
-    { name = "docling-core", specifier = "==2.108.0" },
-    { name = "docling-ibm-models", marker = "extra == 'docling'", specifier = "==4.0.4" },
-    { name = "docling-parse", marker = "extra == 'docling'", specifier = "==7.27.1" },
+    { name = "docling", marker = "extra == 'docling'", specifier = "==2.159.0" },
+    { name = "docling-core", specifier = "==2.110.0" },
+    { name = "docling-ibm-models", marker = "extra == 'docling'", specifier = "==4.0.5" },
+    { name = "docling-parse", marker = "extra == 'docling'", specifier = "==7.29.1" },
     { name = "fastapi", marker = "extra == 'ingester'", specifier = ">=0.125" },
     { name = "fastmcp", specifier = ">=4.0.2,<5.0.0" },
     { name = "haiku-rag-slim", extras = ["s3"], marker = "extra == 'ingester'", editable = "haiku_rag_slim" },
@@ -2045,6 +2046,7 @@ requires-dist = [
     { name = "pypdfium2", specifier = ">=5.0" },
     { name = "python-dotenv", specifier = ">=1.2.2" },
     { name = "pyyaml", specifier = ">=6.0.3" },
+    { name = "rapidocr", marker = "extra == 'docling'", specifier = ">=3.10.0" },
     { name = "rich", specifier = ">=14.3.3" },
     { name = "sentence-transformers", marker = "extra == 'cross-encoder'", specifier = ">=4.0.0,<6.0.0" },
     { name = "sqlalchemy", extras = ["asyncio"], marker = "extra == 'ingester'", specifier = ">=2.0" },

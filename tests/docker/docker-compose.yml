@@ -20,12 +20,13 @@ services:
       - /var/lib/postgresql/data
 
   docling-serve:
-    image: quay.io/docling-project/docling-serve:v1.39.0
+    image: quay.io/docling-project/docling-serve:v1.43.0
     ports:
-      - "5001:5001"
+      - "127.0.0.1:5001:5001"
     environment:
       # Required for picture-description via a remote VLM (e.g. host Ollama).
       - DOCLING_SERVE_ENABLE_REMOTE_SERVICES=true
+      - DOCLING_SERVE_ALLOW_CUSTOM_PICTURE_DESCRIPTION_CONFIG=true
       - DOCLING_SERVE_ENABLE_UI=1
     extra_hosts:
       # Let the container reach the host's Ollama for VLM picture descriptions.
