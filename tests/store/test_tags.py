@@ -249,7 +249,11 @@ def _unreferenced_files(table_path: Path) -> set[str]:
         at = lance.dataset(table_path, version=version["version"])
         for fragment in at.get_fragments():
             data.update(f.path for f in fragment.metadata.files)
-        indices.update(index["uuid"] for index in at.list_indices())
+        indices.update(
+            segment.uuid
+            for index in at.describe_indices()
+            for segment in index.segments
+        )
     on_disk = set(os.listdir(table_path / "data"))
     index_dir = table_path / "_indices"
     on_disk |= set(os.listdir(index_dir)) if index_dir.exists() else set()

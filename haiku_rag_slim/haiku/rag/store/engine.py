@@ -64,7 +64,9 @@ def _optimize_indices(dataset: "lance.LanceDataset") -> None:
     merge count on every call disables the splits.
     """
     dataset.optimize.optimize_indices()
-    segments = sum(1 for i in dataset.list_indices() if i["name"] == "vector_idx")
+    segments = sum(
+        len(i.segments) for i in dataset.describe_indices() if i.name == "vector_idx"
+    )
     if segments > MAX_VECTOR_INDEX_SEGMENTS:
         dataset.optimize.optimize_indices(
             index_names=["vector_idx"], num_indices_to_merge=segments
