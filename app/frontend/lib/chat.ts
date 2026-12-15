@@ -173,8 +173,7 @@ export interface TurnAgent {
 }
 
 export type TurnOutcome =
-	| { finished: true }
-	| { finished: false; failure: string | null };
+	{ finished: true } | { finished: false; failure: string | null };
 
 // Runs one question. A run is kept only when it finished: a stopped, failed or
 // interrupted run is undone to the checkpoint taken before it, since question

@@ -1863,8 +1863,8 @@ dev = [
     { name = "pytest-cov", specifier = ">=7.1.0" },
     { name = "pytest-recording", specifier = ">=0.13.4" },
     { name = "pytest-xdist", specifier = ">=3.8.0" },
-    { name = "ruff", specifier = ">=0.16.6" },
-    { name = "ty", specifier = ">=0.0.103" },
+    { name = "ruff", specifier = ">=0.17.7" },
+    { name = "ty", specifier = ">=1.4.0" },
     { name = "zensical" },
 ]
 

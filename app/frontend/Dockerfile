@@ -1,6 +1,6 @@
 FROM node:26-alpine AS base
 
-RUN npm install -g --allow-scripts=pnpm pnpm@12.18.0
+RUN npm install -g --allow-scripts=pnpm pnpm@12.29.0
 
 FROM base AS deps
 WORKDIR /app

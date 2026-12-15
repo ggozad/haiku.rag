@@ -95,14 +95,14 @@ dev = [
     "pydantic-ai-slim[google]",
     "pydantic-ai-slim[groq]",
     "pydantic-ai-slim[mistral]",
-    "ty>=0.0.103",
+    "ty>=1.4.0",
     "pytest>=9.0.2",
     "pytest-asyncio>=1.4.0",
     "pytest-cov>=7.1.0",
     "pytest-recording>=0.13.4",
     "pytest-xdist>=3.8.0",
     "filelock>=3.25.2",
-    "ruff>=0.16.6",
+    "ruff>=0.17.7",
 ]
 
 [tool.ruff]
