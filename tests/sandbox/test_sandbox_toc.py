@@ -7,11 +7,12 @@ list of siblings; HTML/markdown corpora with real heading hierarchy get a
 nested tree. Items with no section_header at all produce `tree: []`.
 """
 
-import asyncio
+import inspect
 import json
 from pathlib import PurePosixPath
 
 import pytest
+from pydantic_monty import OSAccess, OsFunction
 
 from haiku.rag.client import HaikuRAG
 from haiku.rag.config.models import AppConfig
@@ -58,12 +59,17 @@ def _header(
     )
 
 
+async def _os_call(vfs: OSAccess, name: OsFunction, *args: object) -> object:
+    """Make an OS call the way Monty does under AsyncMonty, awaiting a coroutine answer."""
+    answer = vfs(name=name, args=args, kwargs={}, is_async=True)
+    return await answer if inspect.isawaitable(answer) else answer
+
+
 async def _read_vfs_text(sandbox: Sandbox, path: str) -> str:
-    """Read a VFS file the way execute() does: the synchronous reader runs on a
-    worker thread and bridges DB access back to the (free) calling loop."""
     vfs = await sandbox._build_vfs()
-    sandbox._loop = asyncio.get_running_loop()
-    return await asyncio.to_thread(vfs.path_read_text, PurePosixPath(path))
+    text = await _os_call(vfs, "Path.read_text", PurePosixPath(path))
+    assert isinstance(text, str)
+    return text
 
 
 async def _read_toc(sandbox: Sandbox, doc_id: str) -> dict:
@@ -391,8 +397,7 @@ class TestItemsJsonlSurfacesNewFields:
 
 
 class TestVfsReadPaths:
-    """The synchronous VFS readers bridge back to the event loop; drive them
-    through a worker thread the way execute() does."""
+    """VFS reads driven through the OS handler the way Monty calls it."""
 
     async def test_content_txt_is_read_lazily_per_document(self, temp_db_path):
         async with HaikuRAG(temp_db_path, create=True) as client:
@@ -407,7 +412,6 @@ class TestVfsReadPaths:
         # CallbackFile reads through at access time and sees the new body;
         # an eager MemoryFile mount would have captured the old one.
         vfs = await sandbox._build_vfs()
-        sandbox._loop = asyncio.get_running_loop()
 
         # Rewrite via the repository rather than client.update_document: the
         # latter re-chunks and re-embeds, which this file deliberately avoids
@@ -416,11 +420,30 @@ class TestVfsReadPaths:
             doc.content = "the rewritten body"
             await client.document_repository.update(doc)
 
-        content = await asyncio.to_thread(
-            vfs.path_read_text, PurePosixPath(f"/documents/{doc_id}/content.txt")
+        content = await _os_call(
+            vfs, "Path.read_text", PurePosixPath(f"/documents/{doc_id}/content.txt")
         )
 
         assert content == "the rewritten body"
+
+    async def test_a_positional_write_is_refused(self, temp_db_path):
+        """`write_bytes_at` reads the file before it writes, and is still refused."""
+        async with HaikuRAG(temp_db_path, create=True) as client:
+            doc = await client.document_repository.create(
+                Document(content="body", uri="test://positional", title="P")
+            )
+
+        sandbox = Sandbox(temp_db_path, AppConfig(), AnalysisContext())
+        vfs = await sandbox._build_vfs()
+
+        with pytest.raises(PermissionError, match="read-only"):
+            await _os_call(
+                vfs,
+                "Path.write_bytes_at",
+                PurePosixPath(f"/documents/{doc.id}/content.txt"),
+                0,
+                b"no",
+            )
 
     async def test_document_files_are_read_only(self, temp_db_path):
         async with HaikuRAG(temp_db_path, create=True) as client:
@@ -431,11 +454,11 @@ class TestVfsReadPaths:
 
         sandbox = Sandbox(temp_db_path, AppConfig(), AnalysisContext())
         vfs = await sandbox._build_vfs()
-        sandbox._loop = asyncio.get_running_loop()
 
         with pytest.raises(PermissionError, match="read-only"):
-            await asyncio.to_thread(
-                vfs.path_write_text,
+            await _os_call(
+                vfs,
+                "Path.write_text",
                 PurePosixPath(f"/documents/{doc_id}/content.txt"),
                 "nope",
             )
