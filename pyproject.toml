@@ -75,11 +75,6 @@ exclude = [
 [tool.hatch.build.targets.wheel]
 only-include = ["/README.md"]
 
-[tool.uv]
-# rapidocr requires the GUI build, which writes the same cv2/ files as the
-# headless one and needs X11 libraries.
-exclude-dependencies = ["opencv-python"]
-
 [tool.uv.workspace]
 members = ["haiku_rag_slim", "evaluations", "app/backend"]
 
@@ -163,7 +158,7 @@ filterwarnings = [
     "error",
     "ignore::UserWarning",
     "ignore::DeprecationWarning",
-    # rapidocr and google-genai ship invalid escapes in string literals, which
+    # rapidocr ships invalid escapes in string literals, which
     # beartype's import hook compiles. Python 3.14 puts the escape first in the
     # message, hence the leading ".*".
     "ignore:.*invalid escape sequence:SyntaxWarning",

@@ -105,44 +105,37 @@ class TestUploadDatasetDb:
 
         api.assert_not_called()
 
-    def test_upload_stages_database_under_its_remote_name(
+    def test_upload_sends_database_under_its_remote_name(
         self, tmp_path: Path, console: MagicMock
     ) -> None:
         db = _db_path(tmp_path)
-        (db / "nested").mkdir(parents=True)
+        db.mkdir(parents=True)
         (db / "root.lance").write_text("root")
-        (db / "nested" / "part.lance").write_text("part")
-        uploaded: dict[str, str] = {}
-
-        def capture_upload(*, folder_path: str, **kwargs: str) -> None:
-            staged = Path(folder_path) / "sample.lancedb"
-            uploaded["root"] = (staged / "root.lance").read_text()
-            uploaded["part"] = (staged / "nested" / "part.lance").read_text()
-
         api = create_autospec(HfApi, instance=True)
-        api.upload_large_folder.side_effect = capture_upload
+
         with patch("evaluations.artifacts.HfApi", return_value=api):
             upload_dataset_db(_spec())
 
-        api.delete_folder.assert_called_once_with(
+        api.upload_folder.assert_called_once_with(
+            folder_path=db,
             path_in_repo="sample.lancedb",
             repo_id=HF_REPO_ID,
             repo_type="dataset",
+            delete_patterns="*",
         )
-        assert uploaded == {"root": "root", "part": "part"}
-        assert api.upload_large_folder.call_args.kwargs["repo_id"] == HF_REPO_ID
-        assert api.upload_large_folder.call_args.kwargs["repo_type"] == "dataset"
+        api.delete_folder.assert_not_called()
 
-    def test_missing_remote_folder_does_not_block_upload(
+    def test_upload_failure_propagates(
         self, tmp_path: Path, console: MagicMock
     ) -> None:
         db = _db_path(tmp_path)
         db.mkdir(parents=True)
         (db / "data").write_text("content")
         api = create_autospec(HfApi, instance=True)
-        api.delete_folder.side_effect = RuntimeError("not found")
+        api.upload_folder.side_effect = RuntimeError("unauthorized")
 
-        with patch("evaluations.artifacts.HfApi", return_value=api):
+        with (
+            patch("evaluations.artifacts.HfApi", return_value=api),
+            pytest.raises(RuntimeError, match="unauthorized"),
+        ):
             upload_dataset_db(_spec())
-
-        api.upload_large_folder.assert_called_once()

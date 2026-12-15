@@ -1204,8 +1204,8 @@ class IngesterApp:
             )
         try:
             config = AppConfig.model_validate(load_yaml_config(self._config_path))
-            for field, value in self._api_overrides.items():
-                setattr(config.ingester.api, field, value)
+            for name, value in self._api_overrides.items():
+                setattr(config.ingester.api, name, value)
         except Exception as error:
             raise InvalidConfigError(f"{self._config_path}: {error}") from error
         changed = changed_sections(

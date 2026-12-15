@@ -1,17 +1,16 @@
 interactions:
 - request:
-    body: "--14cdba2fc13e0a0a2f0fb8beaeb79dbc\r\nContent-Disposition: form-data; name=\"to_formats\"\r\n\r\njson\r\n--14cdba2fc13e0a0a2f0fb8beaeb79dbc\r\nContent-Disposition:
-      form-data; name=\"target_type\"\r\n\r\nzip\r\n--14cdba2fc13e0a0a2f0fb8beaeb79dbc\r\nContent-Disposition: form-data;
-      name=\"do_ocr\"\r\n\r\ntrue\r\n--14cdba2fc13e0a0a2f0fb8beaeb79dbc\r\nContent-Disposition: form-data; name=\"force_ocr\"\r\n\r\nfalse\r\n--14cdba2fc13e0a0a2f0fb8beaeb79dbc\r\nContent-Disposition:
-      form-data; name=\"ocr_engine\"\r\n\r\nauto\r\n--14cdba2fc13e0a0a2f0fb8beaeb79dbc\r\nContent-Disposition: form-data;
-      name=\"do_table_structure\"\r\n\r\ntrue\r\n--14cdba2fc13e0a0a2f0fb8beaeb79dbc\r\nContent-Disposition: form-data; name=\"pdf_backend\"\r\n\r\ndocling_parse\r\n--14cdba2fc13e0a0a2f0fb8beaeb79dbc\r\nContent-Disposition:
-      form-data; name=\"table_mode\"\r\n\r\naccurate\r\n--14cdba2fc13e0a0a2f0fb8beaeb79dbc\r\nContent-Disposition: form-data;
-      name=\"table_cell_matching\"\r\n\r\ntrue\r\n--14cdba2fc13e0a0a2f0fb8beaeb79dbc\r\nContent-Disposition: form-data; name=\"images_scale\"\r\n\r\n2.0\r\n--14cdba2fc13e0a0a2f0fb8beaeb79dbc\r\nContent-Disposition:
-      form-data; name=\"image_export_mode\"\r\n\r\nreferenced\r\n--14cdba2fc13e0a0a2f0fb8beaeb79dbc\r\nContent-Disposition:
-      form-data; name=\"include_images\"\r\n\r\ntrue\r\n--14cdba2fc13e0a0a2f0fb8beaeb79dbc\r\nContent-Disposition: form-data;
-      name=\"include_page_images\"\r\n\r\nfalse\r\n--14cdba2fc13e0a0a2f0fb8beaeb79dbc\r\nContent-Disposition: form-data; name=\"do_picture_description\"\r\n\r\nfalse\r\n--14cdba2fc13e0a0a2f0fb8beaeb79dbc\r\nContent-Disposition:
-      form-data; name=\"files\"; filename=\"tmp18iau1ls.md\"\r\nContent-Type: text/markdown\r\n\r\n```python\ndef test():\n
-      \   return 42\n```\r\n--14cdba2fc13e0a0a2f0fb8beaeb79dbc--\r\n"
+    body: "--76d53f97684ac7fccc0ff2585b072fe3\r\nContent-Disposition: form-data; name=\"to_formats\"\r\n\r\njson\r\n--76d53f97684ac7fccc0ff2585b072fe3\r\nContent-Disposition:
+      form-data; name=\"do_ocr\"\r\n\r\ntrue\r\n--76d53f97684ac7fccc0ff2585b072fe3\r\nContent-Disposition: form-data; name=\"force_ocr\"\r\n\r\nfalse\r\n--76d53f97684ac7fccc0ff2585b072fe3\r\nContent-Disposition:
+      form-data; name=\"ocr_engine\"\r\n\r\nauto\r\n--76d53f97684ac7fccc0ff2585b072fe3\r\nContent-Disposition: form-data;
+      name=\"do_table_structure\"\r\n\r\ntrue\r\n--76d53f97684ac7fccc0ff2585b072fe3\r\nContent-Disposition: form-data; name=\"pdf_backend\"\r\n\r\ndocling_parse\r\n--76d53f97684ac7fccc0ff2585b072fe3\r\nContent-Disposition:
+      form-data; name=\"table_mode\"\r\n\r\naccurate\r\n--76d53f97684ac7fccc0ff2585b072fe3\r\nContent-Disposition: form-data;
+      name=\"table_cell_matching\"\r\n\r\ntrue\r\n--76d53f97684ac7fccc0ff2585b072fe3\r\nContent-Disposition: form-data; name=\"images_scale\"\r\n\r\n2.0\r\n--76d53f97684ac7fccc0ff2585b072fe3\r\nContent-Disposition:
+      form-data; name=\"image_export_mode\"\r\n\r\nembedded\r\n--76d53f97684ac7fccc0ff2585b072fe3\r\nContent-Disposition:
+      form-data; name=\"include_images\"\r\n\r\ntrue\r\n--76d53f97684ac7fccc0ff2585b072fe3\r\nContent-Disposition: form-data;
+      name=\"include_page_images\"\r\n\r\nfalse\r\n--76d53f97684ac7fccc0ff2585b072fe3\r\nContent-Disposition: form-data; name=\"do_picture_description\"\r\n\r\nfalse\r\n--76d53f97684ac7fccc0ff2585b072fe3\r\nContent-Disposition:
+      form-data; name=\"files\"; filename=\"tmp38idca8x.md\"\r\nContent-Type: text/markdown\r\n\r\n```python\ndef test():\n
+      \   return 42\n```\r\n--76d53f97684ac7fccc0ff2585b072fe3--\r\n"
     headers:
       accept:
       - '*/*'
@@ -20,9 +19,9 @@ interactions:
       connection:
       - keep-alive
       content-length:
-      - '1617'
+      - '1520'
       content-type:
-      - multipart/form-data; boundary=14cdba2fc13e0a0a2f0fb8beaeb79dbc
+      - multipart/form-data; boundary=76d53f97684ac7fccc0ff2585b072fe3
       host:
       - localhost:5001
     method: POST
@@ -38,7 +37,7 @@ interactions:
     parsed_body:
       error_message: null
       failure: null
-      task_id: a66f7f4d-677d-46c5-bec0-2f8975905d39
+      task_id: 63cd8a13-8113-4622-a89f-54d90b663a00
       task_meta: null
       task_position: 1
       task_status: pending
@@ -58,7 +57,7 @@ interactions:
       host:
       - localhost:5001
     method: GET
-    uri: http://localhost:5001/v1/status/poll/a66f7f4d-677d-46c5-bec0-2f8975905d39
+    uri: http://localhost:5001/v1/status/poll/63cd8a13-8113-4622-a89f-54d90b663a00
   response:
     headers:
       content-length:
@@ -70,7 +69,7 @@ interactions:
     parsed_body:
       error_message: null
       failure: null
-      task_id: a66f7f4d-677d-46c5-bec0-2f8975905d39
+      task_id: 63cd8a13-8113-4622-a89f-54d90b663a00
       task_meta: null
       task_position: null
       task_status: started
@@ -90,7 +89,7 @@ interactions:
       host:
       - localhost:5001
     method: GET
-    uri: http://localhost:5001/v1/status/poll/a66f7f4d-677d-46c5-bec0-2f8975905d39
+    uri: http://localhost:5001/v1/status/poll/63cd8a13-8113-4622-a89f-54d90b663a00
   response:
     headers:
       content-length:
@@ -102,7 +101,7 @@ interactions:
     parsed_body:
       error_message: null
       failure: null
-      task_id: a66f7f4d-677d-46c5-bec0-2f8975905d39
+      task_id: 63cd8a13-8113-4622-a89f-54d90b663a00
       task_meta: null
       task_position: null
       task_status: success
@@ -122,31 +121,91 @@ interactions:
       host:
       - localhost:5001
     method: GET
-    uri: http://localhost:5001/v1/result/a66f7f4d-677d-46c5-bec0-2f8975905d39
+    uri: http://localhost:5001/v1/result/63cd8a13-8113-4622-a89f-54d90b663a00
   response:
-    body:
-      string: !!binary |
-        UEsDBBQAAAAAAOhLeF0AAAAAAAAAAAAAAAAKAAAAYXJ0aWZhY3RzL1BLAwQUAAAACADoS3hd8+F2
-        b5cBAAAnBAAAEAAAAHRtcDE4aWF1MWxzLmpzb26dU8tugzAQvOcrEO2hlaIEkqZ5nPsBvbcVMrCA
-        FT+QbdKiiH+vbTAhlKhVJSTLuzPeGY85zzzPl0kBFEUMUfAPnv/CE4JZrpeKAlP+3GBOICTmzPTD
-        RbhaBG3ZcRQtwx1GVUhk2+AC59jAz3qn9xRTUHXZguFLLSkSx5R/MgvXgBgzJOqoQLLQmH0Q7Pbb
-        zXa9Dp43+tuGQYfLMIGJqQua+hrQ2OFZJRhWlYDLfAkkiwRkhna3vAC6U5MCk1SAEfz24WqcKe0/
-        IqgGYXg/WE5HJDhXkasSFAMx5YrJEhKcYRhoi3la35JlexOKbMXrOLZ733PMZcpl4He9xq43LQwn
-        /Ed9LnhVyv6WbJSyl+gEjmw5iXPXLpEwD+sw7chqdHZ6zkRCvxgcmkl4CoP5gp+uzzHP1eBSyDwF
-        Uj08Ht6Z6QjQgTPvaXVhGzt/xSaoVPq3kdfTtFXQVhIY1TMdBONqXDbitUOWVyi3ib3WqtD/4swF
-        3mZR4sQ8zmE6KCbD/RHq6IRIBRFWQAeNjAs6rpV6mNmem1nzDVBLAQIUAxQAAAAAAOhLeF0AAAAA
-        AAAAAAAAAAAKAAAAAAAAAAAAEADtQQAAAABhcnRpZmFjdHMvUEsBAhQDFAAAAAgA6Et4XfPhdm+X
-        AQAAJwQAABAAAAAAAAAAAAAAAKSBKAAAAHRtcDE4aWF1MWxzLmpzb25QSwUGAAAAAAIAAgB2AAAA
-        7QEAAAAA
     headers:
-      content-disposition:
-      - attachment; filename="tmp18iau1ls.zip"
       content-length:
-      - '633'
+      - '1326'
       content-type:
-      - application/zip
+      - application/json
       vary:
       - Origin
+    parsed_body:
+      confidence:
+        layout_score: null
+        low_grade: unspecified
+        low_score: null
+        mean_grade: unspecified
+        mean_score: null
+        ocr_score: null
+        pages: {}
+        parse_score: null
+        table_score: null
+      document:
+        doclang_content: null
+        doctags_content: null
+        filename: tmp38idca8x.md
+        html_content: null
+        json_content:
+          body:
+            children:
+            - $ref: '#/texts/0'
+            content_layer: body
+            label: unspecified
+            meta: null
+            name: _root_
+            parent: null
+            self_ref: '#/body'
+          form_items: []
+          furniture:
+            children: []
+            content_layer: furniture
+            label: unspecified
+            meta: null
+            name: _root_
+            parent: null
+            self_ref: '#/furniture'
+          groups: []
+          key_value_items: []
+          name: tmp38idca8x
+          origin:
+            binary_hash: 9008975733065065710
+            filename: tmp38idca8x.md
+            mimetype: text/markdown
+            uri: null
+          pages: {}
+          pictures: []
+          schema_name: DoclingDocument
+          tables: []
+          texts:
+          - captions: []
+            children: []
+            code_language: Python
+            content_layer: body
+            footnotes: []
+            formatting: null
+            hyperlink: null
+            image: null
+            label: code
+            meta: null
+            orig: |-
+              def test():
+                  return 42
+            parent:
+              $ref: '#/body'
+            prov: []
+            references: []
+            self_ref: '#/texts/0'
+            text: |-
+              def test():
+                  return 42
+          version: 1.13.0
+        md_content: null
+        text_content: null
+      errors: []
+      processing_time: 0.0013546670088544488
+      status: success
+      timings: {}
     status:
       code: 200
       message: OK

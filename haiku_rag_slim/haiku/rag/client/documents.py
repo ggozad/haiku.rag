@@ -272,9 +272,9 @@ async def _store_document_with_chunks(
             assert stored_doc.id is not None, (
                 "Document ID should not be None after storing"
             )
-            for order, chunk in enumerate(chunks):
-                chunk.document_id = stored_doc.id
-                chunk.order = order
+            for order, doc_chunk in enumerate(chunks):
+                doc_chunk.document_id = stored_doc.id
+                doc_chunk.order = order
             for item in items:
                 item.document_id = stored_doc.id
 
@@ -374,9 +374,9 @@ async def _update_document_with_chunks(
             )
 
             assert updated_doc.id is not None
-            for order, chunk in enumerate(chunks):
-                chunk.document_id = updated_doc.id
-                chunk.order = order
+            for order, doc_chunk in enumerate(chunks):
+                doc_chunk.document_id = updated_doc.id
+                doc_chunk.order = order
 
             await session.chunk_repository.replace_for_document(updated_doc.id, chunks)
 
@@ -516,9 +516,9 @@ async def _store_documents_with_chunks(
             all_items = []
             for doc, doc_chunks, item_list in zip(created, embedded, all_item_lists):
                 assert doc.id is not None
-                for order, chunk in enumerate(doc_chunks):
-                    chunk.document_id = doc.id
-                    chunk.order = order
+                for order, doc_chunk in enumerate(doc_chunks):
+                    doc_chunk.document_id = doc.id
+                    doc_chunk.order = order
                 all_chunks.extend(doc_chunks)
                 for item in item_list:
                     item.document_id = doc.id

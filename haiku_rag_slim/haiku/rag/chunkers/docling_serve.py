@@ -1,4 +1,5 @@
 import asyncio
+import json
 import re
 from io import BytesIO
 from typing import TYPE_CHECKING
@@ -107,11 +108,13 @@ class DoclingServeChunker(DocumentChunker):
         files = {"files": ("document.json", BytesIO(doc_bytes), "application/json")}
         data = self._build_chunking_data()
 
-        result = await self.client.submit_and_poll(
-            endpoint=endpoint,
-            files=files,
-            data=data,
-            name="document",
+        result = json.loads(
+            await self.client.submit_and_poll(
+                endpoint=endpoint,
+                files=files,
+                data=data,
+                name="document",
+            )
         )
 
         # Task-level polling status can be "success" while individual documents

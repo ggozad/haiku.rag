@@ -6,6 +6,13 @@
 
 - `pydantic-ai-slim` requires `>=2.81.0,<2.82.0`.
 - `lancedb` 0.42.1 and `pylance` 15.0.0.
+- `docling` 2.159.0 and `docling-core` 2.110.0, tested against docling-serve v1.43.0. Documents converted from this release carry `DoclingDocument` schema 1.13.0, which haiku.rag 0.117.0 cannot read. Picture descriptions through docling-serve need `DOCLING_SERVE_ALLOW_CUSTOM_PICTURE_DESCRIPTION_CONFIG=true` on the server.
+- The `docling` extra requires `rapidocr>=3.10.0`, which depends on `opencv-python-headless` only. `uv.lock` no longer excludes `opencv-python`.
+- Markdown converted from a code file keeps the language on its fence (```` ```python ````).
+- Picture image bytes are stored unchanged from the `DoclingDocument`.
+- The `docling-serve` converter requests JSON with embedded pictures and reports document-level conversion errors.
+- Both converters extract images from EPUB archives when `processing.pictures` is `image` or `description`.
+- `evaluations upload` sends a database with `HfApi.upload_folder`, and the evaluations workspace requires `huggingface_hub>=1.20.0`.
 - `doctor`'s `fts_index_coverage` warns instead of failing on a missing full-text index or one covering no rows.
 
 ### Removed

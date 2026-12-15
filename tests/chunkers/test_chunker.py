@@ -1,3 +1,4 @@
+import json
 import sys
 from unittest.mock import AsyncMock, MagicMock, Mock
 
@@ -289,7 +290,7 @@ def create_async_workflow_mocks(
 
     result_response = Mock()
     result_response.status_code = 200
-    result_response.json.return_value = result_data
+    result_response.content = json.dumps(result_data).encode()
     result_response.raise_for_status = Mock()
 
     return submit_response, poll_response, result_response
@@ -401,7 +402,7 @@ class TestDoclingServeChunker:
         conversion = DoclingServeConverter(config)._build_conversion_data()
         chunking = DoclingServeChunker(config)._build_chunking_data()
 
-        output_only = {"to_formats", "target_type"}
+        output_only = {"to_formats"}
         sent_for_chunking = {
             k.removeprefix("convert_"): v
             for k, v in chunking.items()
@@ -615,12 +616,9 @@ async def test_local_and_serve_chunkers_produce_same_output(doclaynet_first_page
 async def test_serve_chunker_accepts_picture_laden_docling(doclaynet_first_page_pdf):
     """Round-trip a picture-bearing PDF through docling-serve's chunker.
 
-    Catches the schema-shape failure we hit in production: when the
-    converter routes through ``image_export_mode=referenced`` + ``target_type=zip``
-    and rehydrates picture URIs as inline base64 ``data:`` URIs, the chunker
-    must still accept the resulting docling JSON. A version-drift between
-    the docling-serve container's docling-core and the local one would
-    surface as ``Input document document.json is not valid``.
+    The chunker must accept the converter's JSON with pictures embedded as
+    ``data:`` URIs. A docling-core version drift between the container and
+    the client surfaces as ``Input document document.json is not valid``.
     """
     from haiku.rag.chunkers.docling_serve import DoclingServeChunker
     from haiku.rag.converters.docling_serve import DoclingServeConverter
@@ -634,8 +632,6 @@ async def test_serve_chunker_accepts_picture_laden_docling(doclaynet_first_page_
     pdf_path = doclaynet_first_page_pdf
     doc = await converter.convert_file(pdf_path)
 
-    # Sanity: at least one picture has bytes inlined as a data URI — that's
-    # the payload shape that broke us in production.
     pictures_with_uris = [
         p for p in doc.pictures if p.image is not None and p.image.uri
     ]
@@ -646,7 +642,7 @@ async def test_serve_chunker_accepts_picture_laden_docling(doclaynet_first_page_
     sample_image = pictures_with_uris[0].image
     assert sample_image is not None  # narrow for ty
     assert str(sample_image.uri).startswith("data:image/"), (
-        "Expected inline data: URI from referenced+zip rehydration"
+        "Expected an embedded data: URI"
     )
 
     serve_chunker = DoclingServeChunker(config)

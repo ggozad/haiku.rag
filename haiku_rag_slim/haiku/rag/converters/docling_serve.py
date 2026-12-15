@@ -48,7 +48,7 @@ def convert_options(config: AppConfig) -> dict[str, str | list[str]]:
         "table_cell_matching": str(opts.table_cell_matching).lower(),
         "images_scale": str(opts.images_scale),
         # docling-serve turns off both include_* flags under "placeholder", its default
-        "image_export_mode": "referenced",
+        "image_export_mode": "embedded",
         "include_images": str(pictures != "none").lower(),
         "include_page_images": "false",
         "do_picture_description": str(runs_vlm).lower(),
@@ -125,80 +125,26 @@ class DoclingServeConverter(DocumentConverter):
         return self.docling_serve_extensions + TextFileHandler.text_extensions
 
     def _build_conversion_data(self) -> dict[str, str | list[str]]:
-        """Build form data for conversion request.
+        """Form data for a conversion request returning JSON with embedded pictures."""
+        return {"to_formats": "json", **convert_options(self.config)}
 
-        Picture bytes are always retrieved via ``image_export_mode="referenced"``
-        + ``target_type="zip"``. Per docling-jobkit, ``generate_picture_images=True``
-        is only honored when ``image_export_mode == "referenced"``; with
-        ``"embedded"`` the server emits page images but leaves
-        ``PictureItem.image=None`` (upstream issue
-        docling-project/docling-serve#576). The zip target ships the picture
-        (and page) bytes as files under ``artifacts/`` which the caller
-        rehydrates back into ``data:`` URIs for parity with the local
-        converter.
-        """
-        return {
-            "to_formats": "json",
-            "target_type": "zip",
-            **convert_options(self.config),
-        }
-
-    def _parse_zip_to_docling(self, zip_bytes: bytes, name: str) -> "DoclingDocument":
-        """Parse a docling-serve ``target_type=zip`` response.
-
-        The archive contains the document JSON at the root plus an
-        ``artifacts/`` directory holding referenced image files (PNG, one per
-        picture and per page). ``ImageRef.uri`` in the JSON points at the
-        bare filename inside ``artifacts/``; this helper inlines those bytes
-        as ``data:<mime>;base64,...`` URIs so the resulting
-        :class:`DoclingDocument` is shape-equivalent to what the local
-        converter produces.
-        """
-        import base64
-        import io
-        import zipfile
-
+    def _parse_result(self, body: bytes, name: str) -> "DoclingDocument":
+        """Build the DoclingDocument from a conversion result body."""
         from docling_core.types.doc.document import DoclingDocument
 
-        with zipfile.ZipFile(io.BytesIO(zip_bytes)) as zf:
-            top_level_jsons = [
-                n for n in zf.namelist() if n.endswith(".json") and "/" not in n
-            ]
-            if not top_level_jsons:
-                raise ValueError(
-                    f"docling-serve zip for {name} has no top-level JSON document"
-                )
-            with zf.open(top_level_jsons[0]) as f:
-                doc_json = json.loads(f.read().decode("utf-8"))
+        result = json.loads(body)
+        doc_json = (result.get("document") or {}).get("json_content")
+        if not doc_json or result.get("status") not in ("success", "partial_success"):
+            message = f"docling-serve failed to convert {name}"
+            errors = [str(e.get("error_message")) for e in result.get("errors") or []]
+            if errors:
+                message += ": " + "; ".join(errors)
+            raise ValueError(message)
 
-            artifact_cache: dict[str, bytes] = {}
-
-            def _inline(image_field: dict | None) -> None:
-                if not image_field:
-                    return
-                uri = image_field.get("uri")
-                # In target_type=zip mode docling-serve writes the URI as the
-                # in-archive path, e.g. "artifacts/image_000000_<sha>.png".
-                # Anything else (data: URI, missing field, weird shape) is left
-                # alone.
-                if not isinstance(uri, str) or not uri.startswith("artifacts/"):
-                    return
-                if uri not in artifact_cache:
-                    try:
-                        artifact_cache[uri] = zf.read(uri)
-                    except KeyError:
-                        return
-                mime = image_field.get("mimetype") or "image/png"
-                b64 = base64.b64encode(artifact_cache[uri]).decode("ascii")
-                image_field["uri"] = f"data:{mime};base64,{b64}"
-
-            for picture in doc_json.get("pictures") or []:
-                _inline(picture.get("image"))
-
-            # The request asks for no page rasters. Strip any that slip through.
-            for page in (doc_json.get("pages") or {}).values():
-                if isinstance(page, dict):
-                    page["image"] = None
+        # The request asks for no page rasters. Strip any that slip through.
+        for page in (doc_json.get("pages") or {}).values():
+            if isinstance(page, dict):
+                page["image"] = None
 
         doc = DoclingDocument.model_validate(doc_json)
         flatten_inline_groups(doc)
@@ -219,17 +165,13 @@ class DoclingServeConverter(DocumentConverter):
         """
         data = self._build_conversion_data()
 
-        zip_bytes = await self.client.submit_and_poll_zip(
+        body = await self.client.submit_and_poll(
             endpoint="/v1/convert/file/async",
             files=files,
             data=data,
             name=name,
         )
-        # Parse off the event loop: the zip decompress, per-image base64
-        # re-encoding, and DoclingDocument.model_validate are all synchronous
-        # and CPU-heavy, so running inline would stall every other worker's
-        # coroutine.
-        return await asyncio.to_thread(self._parse_zip_to_docling, zip_bytes, name)
+        return await asyncio.to_thread(self._parse_result, body, name)
 
     async def convert_file(
         self, path: Path, source_uri: str | None = None

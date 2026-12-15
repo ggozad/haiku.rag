@@ -1,18 +1,17 @@
 interactions:
 - request:
-    body: "--34d73f89d2707bdeddda2022ab120277\r\nContent-Disposition: form-data; name=\"to_formats\"\r\n\r\njson\r\n--34d73f89d2707bdeddda2022ab120277\r\nContent-Disposition:
-      form-data; name=\"target_type\"\r\n\r\nzip\r\n--34d73f89d2707bdeddda2022ab120277\r\nContent-Disposition: form-data;
-      name=\"do_ocr\"\r\n\r\ntrue\r\n--34d73f89d2707bdeddda2022ab120277\r\nContent-Disposition: form-data; name=\"force_ocr\"\r\n\r\nfalse\r\n--34d73f89d2707bdeddda2022ab120277\r\nContent-Disposition:
-      form-data; name=\"ocr_engine\"\r\n\r\nauto\r\n--34d73f89d2707bdeddda2022ab120277\r\nContent-Disposition: form-data;
-      name=\"do_table_structure\"\r\n\r\ntrue\r\n--34d73f89d2707bdeddda2022ab120277\r\nContent-Disposition: form-data; name=\"pdf_backend\"\r\n\r\ndocling_parse\r\n--34d73f89d2707bdeddda2022ab120277\r\nContent-Disposition:
-      form-data; name=\"table_mode\"\r\n\r\naccurate\r\n--34d73f89d2707bdeddda2022ab120277\r\nContent-Disposition: form-data;
-      name=\"table_cell_matching\"\r\n\r\ntrue\r\n--34d73f89d2707bdeddda2022ab120277\r\nContent-Disposition: form-data; name=\"images_scale\"\r\n\r\n2.0\r\n--34d73f89d2707bdeddda2022ab120277\r\nContent-Disposition:
-      form-data; name=\"image_export_mode\"\r\n\r\nreferenced\r\n--34d73f89d2707bdeddda2022ab120277\r\nContent-Disposition:
-      form-data; name=\"include_images\"\r\n\r\ntrue\r\n--34d73f89d2707bdeddda2022ab120277\r\nContent-Disposition: form-data;
-      name=\"include_page_images\"\r\n\r\nfalse\r\n--34d73f89d2707bdeddda2022ab120277\r\nContent-Disposition: form-data; name=\"do_picture_description\"\r\n\r\nfalse\r\n--34d73f89d2707bdeddda2022ab120277\r\nContent-Disposition:
+    body: "--9d582200080a7f30683f39d16c2d0b99\r\nContent-Disposition: form-data; name=\"to_formats\"\r\n\r\njson\r\n--9d582200080a7f30683f39d16c2d0b99\r\nContent-Disposition:
+      form-data; name=\"do_ocr\"\r\n\r\ntrue\r\n--9d582200080a7f30683f39d16c2d0b99\r\nContent-Disposition: form-data; name=\"force_ocr\"\r\n\r\nfalse\r\n--9d582200080a7f30683f39d16c2d0b99\r\nContent-Disposition:
+      form-data; name=\"ocr_engine\"\r\n\r\nauto\r\n--9d582200080a7f30683f39d16c2d0b99\r\nContent-Disposition: form-data;
+      name=\"do_table_structure\"\r\n\r\ntrue\r\n--9d582200080a7f30683f39d16c2d0b99\r\nContent-Disposition: form-data; name=\"pdf_backend\"\r\n\r\ndocling_parse\r\n--9d582200080a7f30683f39d16c2d0b99\r\nContent-Disposition:
+      form-data; name=\"table_mode\"\r\n\r\naccurate\r\n--9d582200080a7f30683f39d16c2d0b99\r\nContent-Disposition: form-data;
+      name=\"table_cell_matching\"\r\n\r\ntrue\r\n--9d582200080a7f30683f39d16c2d0b99\r\nContent-Disposition: form-data; name=\"images_scale\"\r\n\r\n2.0\r\n--9d582200080a7f30683f39d16c2d0b99\r\nContent-Disposition:
+      form-data; name=\"image_export_mode\"\r\n\r\nembedded\r\n--9d582200080a7f30683f39d16c2d0b99\r\nContent-Disposition:
+      form-data; name=\"include_images\"\r\n\r\ntrue\r\n--9d582200080a7f30683f39d16c2d0b99\r\nContent-Disposition: form-data;
+      name=\"include_page_images\"\r\n\r\nfalse\r\n--9d582200080a7f30683f39d16c2d0b99\r\nContent-Disposition: form-data; name=\"do_picture_description\"\r\n\r\nfalse\r\n--9d582200080a7f30683f39d16c2d0b99\r\nContent-Disposition:
       form-data; name=\"files\"; filename=\"content.md\"\r\nContent-Type: text/markdown\r\n\r\n# Title\n\nIntro paragraph.\n\n<img
       src=\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==\"
-      alt=\"dot\"/>\n\nTrailing paragraph.\n\r\n--34d73f89d2707bdeddda2022ab120277--\r\n"
+      alt=\"dot\"/>\n\nTrailing paragraph.\n\r\n--9d582200080a7f30683f39d16c2d0b99--\r\n"
     headers:
       accept:
       - '*/*'
@@ -21,9 +20,9 @@ interactions:
       connection:
       - keep-alive
       content-length:
-      - '1764'
+      - '1667'
       content-type:
-      - multipart/form-data; boundary=34d73f89d2707bdeddda2022ab120277
+      - multipart/form-data; boundary=9d582200080a7f30683f39d16c2d0b99
       host:
       - localhost:5001
     method: POST
@@ -39,7 +38,7 @@ interactions:
     parsed_body:
       error_message: null
       failure: null
-      task_id: 953c2e86-aaad-4145-9b1d-ac037527f259
+      task_id: b901e944-a580-4286-b8be-670139072dfc
       task_meta: null
       task_position: 1
       task_status: pending
@@ -59,7 +58,7 @@ interactions:
       host:
       - localhost:5001
     method: GET
-    uri: http://localhost:5001/v1/status/poll/953c2e86-aaad-4145-9b1d-ac037527f259
+    uri: http://localhost:5001/v1/status/poll/b901e944-a580-4286-b8be-670139072dfc
   response:
     headers:
       content-length:
@@ -71,39 +70,7 @@ interactions:
     parsed_body:
       error_message: null
       failure: null
-      task_id: 953c2e86-aaad-4145-9b1d-ac037527f259
-      task_meta: null
-      task_position: null
-      task_status: started
-      task_type: convert
-    status:
-      code: 200
-      message: OK
-- request:
-    body: ''
-    headers:
-      accept:
-      - '*/*'
-      accept-encoding:
-      - gzip, deflate, zstd
-      connection:
-      - keep-alive
-      host:
-      - localhost:5001
-    method: GET
-    uri: http://localhost:5001/v1/status/poll/953c2e86-aaad-4145-9b1d-ac037527f259
-  response:
-    headers:
-      content-length:
-      - '170'
-      content-type:
-      - application/json
-      vary:
-      - Origin
-    parsed_body:
-      error_message: null
-      failure: null
-      task_id: 953c2e86-aaad-4145-9b1d-ac037527f259
+      task_id: b901e944-a580-4286-b8be-670139072dfc
       task_meta: null
       task_position: null
       task_status: success
@@ -123,32 +90,136 @@ interactions:
       host:
       - localhost:5001
     method: GET
-    uri: http://localhost:5001/v1/result/953c2e86-aaad-4145-9b1d-ac037527f259
+    uri: http://localhost:5001/v1/result/b901e944-a580-4286-b8be-670139072dfc
   response:
-    body:
-      string: !!binary |
-        UEsDBBQAAAAAADJgeF0AAAAAAAAAAAAAAAAKAAAAYXJ0aWZhY3RzL1BLAwQUAAAACAAyYHhd4KOi
-        WvcBAADECAAADAAAAGNvbnRlbnQuanNvbtVVTY+bMBC951cgb4+rJCTZdHfPvfS+typCDhnAqj+Q
-        baKiKP+9tmMTL5AUrXLpCZh5z/PmjbFPsyRBKq+A4YxjBug9QT9ETgkvzaNhwDV6tpgjSEUEt/l0
-        nq7my0s4cHLBdYcVkpTEQk/my3wzwkC3tQNq+KMXlWbUQU1yTziWbVZhVZn89m37ffOyed2sX9J0
-        +7pJl1uPKwiFXrU5OyCTPLuiRSM50Y2Ea10FtMgkFJbytLgC/Ip5RehBghX6axdil5UziluQljdg
-        BQ2ZFEJnIUrxHqgNN1zVkJOCQKRtLw7tLVkuN6LIRRLPcdlvHceaqBZL5HNn97zZQlzhK+pLKZpa
-        dS65EapOYhDYaytIfA7pGku7Qd7HO3IaQzsdZ8SP2JERT1LUZbtlblJqktvJRk5OYV0KrSOKf9td
-        dd8ZQWy3JppCZJEUx2gz+j/JAj8+A62Ea3gW6b47jXTqNPr7a3QgX2jXyp7Q7U+upUiMRFxKXFfz
-        YeMDxGQPVlM9GG6OR9mQ41rbo3SCEwehh83b4OR+1//JzD8kJvbWuTv2MdDFiZn//VAY27/Op2i8
-        jzRo2uGxesTh4Tu4Z67faepBygwWTJ85qM9lCnOXcKH7YcxNEHcCdr1JabynEQX9hjY7YtpARjSw
-        KFEIyfqxGpeOezrPzn8BUEsBAhQDFAAAAAAAMmB4XQAAAAAAAAAAAAAAAAoAAAAAAAAAAAAQAO1B
-        AAAAAGFydGlmYWN0cy9QSwECFAMUAAAACAAyYHhd4KOiWvcBAADECAAADAAAAAAAAAAAAAAApIEo
-        AAAAY29udGVudC5qc29uUEsFBgAAAAACAAIAcgAAAEkCAAAAAA==
     headers:
-      content-disposition:
-      - attachment; filename="content.zip"
       content-length:
-      - '721'
+      - '2134'
       content-type:
-      - application/zip
+      - application/json
       vary:
       - Origin
+    parsed_body:
+      confidence:
+        layout_score: null
+        low_grade: unspecified
+        low_score: null
+        mean_grade: unspecified
+        mean_score: null
+        ocr_score: null
+        pages: {}
+        parse_score: null
+        table_score: null
+      document:
+        doclang_content: null
+        doctags_content: null
+        filename: content.md
+        html_content: null
+        json_content:
+          body:
+            children:
+            - $ref: '#/texts/0'
+            content_layer: body
+            label: unspecified
+            meta: null
+            name: _root_
+            parent: null
+            self_ref: '#/body'
+          form_items: []
+          furniture:
+            children: []
+            content_layer: furniture
+            label: unspecified
+            meta: null
+            name: _root_
+            parent: null
+            self_ref: '#/furniture'
+          groups: []
+          key_value_items: []
+          name: content
+          origin:
+            binary_hash: 6967454843511684106
+            filename: content.md
+            mimetype: text/html
+            uri: null
+          pages: {}
+          pictures:
+          - annotations: []
+            captions:
+            - $ref: '#/texts/2'
+            children:
+            - $ref: '#/texts/2'
+            content_layer: body
+            footnotes: []
+            image: null
+            label: picture
+            meta: null
+            parent:
+              $ref: '#/texts/0'
+            prov: []
+            references: []
+            self_ref: '#/pictures/0'
+          schema_name: DoclingDocument
+          tables: []
+          texts:
+          - children:
+            - $ref: '#/texts/1'
+            - $ref: '#/pictures/0'
+            - $ref: '#/texts/3'
+            content_layer: body
+            formatting: null
+            hyperlink: null
+            label: title
+            meta: null
+            orig: Title
+            parent:
+              $ref: '#/body'
+            prov: []
+            self_ref: '#/texts/0'
+            text: Title
+          - children: []
+            content_layer: body
+            formatting: null
+            hyperlink: null
+            label: text
+            meta: null
+            orig: Intro paragraph.
+            parent:
+              $ref: '#/texts/0'
+            prov: []
+            self_ref: '#/texts/1'
+            text: Intro paragraph.
+          - children: []
+            content_layer: body
+            formatting: null
+            hyperlink: null
+            label: caption
+            meta: null
+            orig: dot
+            parent:
+              $ref: '#/pictures/0'
+            prov: []
+            self_ref: '#/texts/2'
+            text: dot
+          - children: []
+            content_layer: body
+            formatting: null
+            hyperlink: null
+            label: text
+            meta: null
+            orig: Trailing paragraph.
+            parent:
+              $ref: '#/texts/0'
+            prov: []
+            self_ref: '#/texts/3'
+            text: Trailing paragraph.
+          version: 1.13.0
+        md_content: null
+        text_content: null
+      errors: []
+      processing_time: 0.0076369580056052655
+      status: success
+      timings: {}
     status:
       code: 200
       message: OK

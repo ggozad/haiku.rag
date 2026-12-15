@@ -1,8 +1,6 @@
 """Pre-built evaluation databases on HuggingFace."""
 
-import os
 import shutil
-import tempfile
 from pathlib import Path
 
 from huggingface_hub import HfApi, snapshot_download
@@ -56,51 +54,21 @@ def download_dataset_db(spec: DatasetSpec, force: bool = False) -> None:
 
 
 def upload_dataset_db(spec: DatasetSpec) -> None:
-    """Push one dataset's database to HuggingFace (maintainer only).
-
-    Uses ``upload_large_folder`` for resumable, parallel transfer — important
-    for the multi-GB ORB databases which would otherwise abort on any transient
-    network failure under plain ``upload_folder``.
-
-    ``upload_large_folder`` has no ``path_in_repo`` — it ships the contents of
-    ``folder_path`` to the repo root. Stage the db under a temp parent with
-    hardlinks so the basename becomes the remote path, leaving everything else
-    at the root undisturbed.
-    """
+    """Push one dataset's database to HuggingFace (maintainer only)."""
     db = spec.db_path()
     if not db.exists():
         console.print(f"[red]Database not found at {db}[/red]")
         return
 
     api = HfApi()
-
-    # Wipe the existing remote path so we don't accumulate orphaned files from
-    # prior uploads. upload_large_folder doesn't accept delete_patterns, so we
-    # do this as a separate commit. Safe to run if the path is missing.
-    try:
-        api.delete_folder(
-            path_in_repo=spec.db_filename,
-            repo_id=HF_REPO_ID,
-            repo_type="dataset",
-        )
-    except Exception:
-        pass
-
-    with tempfile.TemporaryDirectory() as staging:
-        target = Path(staging) / spec.db_filename
-        target.mkdir()
-        for src in db.rglob("*"):
-            if not src.is_file():
-                continue
-            dest = target / src.relative_to(db)
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            os.link(src, dest)
-
-        console.print(f"[blue]Uploading {spec.key} ({db})...[/blue]")
-        api.upload_large_folder(
-            folder_path=staging,
-            repo_id=HF_REPO_ID,
-            repo_type="dataset",
-        )
+    console.print(f"[blue]Uploading {spec.key} ({db})...[/blue]")
+    api.upload_folder(
+        folder_path=db,
+        path_in_repo=spec.db_filename,
+        repo_id=HF_REPO_ID,
+        repo_type="dataset",
+        # Deletes remote files under path_in_repo that the upload does not replace.
+        delete_patterns="*",
+    )
 
     console.print(f"[green]Uploaded {spec.key} to {HF_REPO_ID}[/green]")

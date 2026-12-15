@@ -202,7 +202,7 @@ Every configured header is sent to allowed origins. Only list hosts trusted to r
 | `.html` / `.xhtml` | n/a (markup-based) | n/a | ✅ on embedded pictures | ✅ | ✅ |
 | `.md` / `.qmd` / `.rmd` | n/a | n/a | ✅ on embedded pictures | ✅ (`![alt](url)` and `<img>` HTML blocks) | n/a |
 | `.docx` / `.pptx` | n/a | n/a | ✅ on embedded pictures | n/a | n/a |
-| `.epub` | n/a | n/a | n/a (pictures carry no image data) | n/a | n/a |
+| `.epub` | n/a | n/a | ✅ on pictures in the archive | n/a | n/a |
 | Other (`.csv`, `.xlsx`, `.adoc`, `.tex`, `.latex`, `.xml`, `.eml`, `.msg`) | n/a | n/a | n/a | n/a | n/a |
 
 #### Picture handling

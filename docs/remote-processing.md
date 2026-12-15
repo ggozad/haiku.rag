@@ -1,13 +1,13 @@
 # Remote processing
 
-haiku.rag can send conversion and chunking to [docling-serve](https://github.com/docling-project/docling-serve), a REST service running docling, instead of running docling in-process. It moves docling's memory and CPU out of the haiku.rag process, and lets `haiku.rag-slim` run without the `docling` extra. haiku.rag is tested against docling-serve 1.39.0.
+haiku.rag can send conversion and chunking to [docling-serve](https://github.com/docling-project/docling-serve), a REST service running docling, instead of running docling in-process. It moves docling's memory and CPU out of the haiku.rag process, and lets `haiku.rag-slim` run without the `docling` extra. haiku.rag is tested against docling-serve 1.43.0.
 
 ## Running docling-serve
 
 `examples/docker/docker-compose.yml` runs two docling-serve replicas beside the ingester and the MCP server. To run one by hand:
 
 ```bash
-docker run -p 5001:5001 quay.io/docling-project/docling-serve:v1.39.0
+docker run -p 5001:5001 quay.io/docling-project/docling-serve:v1.43.0
 ```
 
 `-e DOCLING_SERVE_ENABLE_UI=true` adds its web UI, for debugging.
@@ -53,7 +53,7 @@ A default docling-serve instance processes one task at a time (`DOCLING_SERVE_EN
 
 With `processing.pictures: description`, docling-serve calls the vision model itself, so:
 
-- it must run with `DOCLING_SERVE_ENABLE_REMOTE_SERVICES=true`, since it blocks outbound calls by default
+- it must run with `DOCLING_SERVE_ENABLE_REMOTE_SERVICES=true` and `DOCLING_SERVE_ALLOW_CUSTOM_PICTURE_DESCRIPTION_CONFIG=true`, since it blocks outbound calls and refuses a client's model settings by default
 - the model's `base_url` in `processing.conversion_options.picture_description.model` must be reachable from the container: `http://host.docker.internal:11434` for Ollama on the host, not `localhost`
 
 See [Picture handling](configuration/processing.md#picture-handling).
