@@ -5,7 +5,6 @@ from haiku.rag.store.compression import (
     compress_docling,
     compress_json,
     decompress_json,
-    recompress_png,
 )
 
 
@@ -96,53 +95,3 @@ class TestDoclingCompression:
         structure = json.loads(decompress_json(compress_docling(data)))
 
         assert structure["pictures"] == [{"image": None}, None]
-
-
-def _cv2_page_png() -> bytes:
-    """A PNG encoded the way docling-core does, with no compression level."""
-    import cv2
-    import numpy as np
-
-    rng = np.random.default_rng(0)
-    page = np.full((400, 320, 3), 255, dtype=np.uint8)
-    for y in range(20, 380, 18):
-        page[y : y + 7, 20 : 20 + int(rng.integers(80, 280))] = 20
-    ok, buffer = cv2.imencode(".png", page)
-    assert ok
-    return buffer.tobytes()
-
-
-class TestPngRecompression:
-    def test_recompresses_a_cv2_encoded_png(self):
-        """The stored image shrinks without touching a pixel."""
-        from io import BytesIO
-
-        from PIL import Image
-
-        original = _cv2_page_png()
-        smaller = recompress_png(original)
-
-        assert len(smaller) < len(original)
-        with Image.open(BytesIO(original)) as a, Image.open(BytesIO(smaller)) as b:
-            assert a.size == b.size
-            assert a.convert("RGB").tobytes() == b.convert("RGB").tobytes()
-
-    def test_is_idempotent(self):
-        """Applying it to an already-recompressed image changes nothing."""
-        once = recompress_png(_cv2_page_png())
-        assert recompress_png(once) == once
-
-    def test_keeps_unreadable_data(self):
-        """Undecodable bytes are stored as they are."""
-        assert recompress_png(b"not a png") == b"not a png"
-
-    def test_keeps_a_non_png_image(self):
-        """Only PNG is re-encoded."""
-        from io import BytesIO
-
-        from PIL import Image
-
-        buffer = BytesIO()
-        Image.new("RGB", (8, 8), "white").save(buffer, format="JPEG")
-        jpeg = buffer.getvalue()
-        assert recompress_png(jpeg) == jpeg

@@ -9,6 +9,7 @@
 - `docling` 2.159.0 and `docling-core` 2.110.0, tested against docling-serve v1.43.0. Documents converted from this release carry `DoclingDocument` schema 1.13.0, which haiku.rag 0.117.0 cannot read. Picture descriptions through docling-serve need `DOCLING_SERVE_ALLOW_CUSTOM_PICTURE_DESCRIPTION_CONFIG=true` on the server.
 - The `docling` extra requires `rapidocr>=3.10.0`, which depends on `opencv-python-headless` only. `uv.lock` no longer excludes `opencv-python`.
 - Markdown converted from a code file keeps the language on its fence (```` ```python ````).
+- Picture image bytes are stored unchanged from the `DoclingDocument`.
 - `doctor`'s `fts_index_coverage` warns instead of failing on a missing full-text index or one covering no rows.
 
 ### Removed

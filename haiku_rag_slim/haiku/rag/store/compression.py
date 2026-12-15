@@ -34,35 +34,6 @@ def decompress_json(data: bytes) -> str:
     return _zstd_decompress(data).decode("utf-8")
 
 
-# docling-core encodes picture images with `cv2.imencode(".png", ...)`, which
-# passes no compression level, so OpenCV uses 1. Remove the caller of this once
-# docling-project/docling-core#758 ships.
-_PNG_COMPRESS_LEVEL = 6
-
-
-def recompress_png(data: bytes) -> bytes:
-    """Re-encode PNG bytes at zlib level 6, returning them unchanged on failure.
-
-    Idempotent, and never larger than its input. Every exception returns the
-    input: PIL raises `DecompressionBombError`, which derives from `Exception`
-    rather than `OSError`, above `MAX_IMAGE_PIXELS`.
-    """
-    from io import BytesIO
-
-    from PIL import Image
-
-    try:
-        with Image.open(BytesIO(data)) as image:
-            if image.format != "PNG":
-                return data
-            buffer = BytesIO()
-            image.save(buffer, format="PNG", compress_level=_PNG_COMPRESS_LEVEL)
-    except Exception:
-        return data
-    recompressed = buffer.getvalue()
-    return recompressed if len(recompressed) < len(data) else data
-
-
 def compress_docling(data: dict) -> bytes:
     """Compress a DoclingDocument dict with zstd, without its images.
 
