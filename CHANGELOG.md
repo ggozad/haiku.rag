@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- `pydantic-ai-slim` requires `>=2.81.0,<2.82.0`.
+
 ## [0.117.0] - 2026-12-10
 
 ### Added
