@@ -5,6 +5,7 @@
 ### Changed
 
 - `pydantic-ai-slim` requires `>=2.81.0,<2.82.0`.
+- `lancedb` 0.42.1 and `pylance` 15.0.0.
 
 ## [0.117.0] - 2026-12-10
 
