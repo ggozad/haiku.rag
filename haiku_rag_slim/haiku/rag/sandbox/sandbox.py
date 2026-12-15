@@ -3,7 +3,7 @@ import json
 import os
 import signal
 import sys
-from collections.abc import AsyncGenerator, Callable, Coroutine
+from collections.abc import AsyncGenerator, Awaitable, Callable, Coroutine
 from contextlib import asynccontextmanager, suppress
 from dataclasses import dataclass
 from itertools import zip_longest
@@ -15,8 +15,10 @@ from pydantic_monty import (
     AsyncMontySession,
     CallbackFile,
     OSAccess,
+    OsFunction,
     ResourceLimits,
 )
+from pydantic_monty.os_access import path_from_arg
 
 from haiku.rag.config.models import AppConfig
 from haiku.rag.context import build_toc
@@ -73,6 +75,84 @@ class CappedOutput:
         return text + "\n... (output truncated)" if self.truncated else text
 
 
+_READS_CONTENT = frozenset(
+    {
+        "Path.read_text",
+        "Path.read_bytes",
+        "Path.stat",
+        "Path.append_text",
+        "Path.append_bytes",
+        "Path.write_bytes_at",
+    }
+)
+
+
+def _deny_write(path: "PurePosixPath", _content: str | bytes) -> None:
+    raise PermissionError(f"Document files are read-only: {path}")
+
+
+class _DocumentFile(CallbackFile):
+    """A read-only document file whose reader returns what `load` fetched."""
+
+    def __init__(
+        self,
+        path: str,
+        read: Callable[["PurePosixPath"], str],
+        load: Callable[[], Awaitable[None]] | None = None,
+    ) -> None:
+        super().__init__(path, read=read, write=_deny_write)
+        self.load = load
+
+
+class _DocumentFiles(OSAccess):
+    """Answers an operation that reads a document file with a coroutine.
+
+    Monty calls this handler on the event loop and awaits the coroutine there.
+    The coroutine checks the deadline and runs the file's `load` before the
+    synchronous dispatch, so a reader never waits on the loop it runs on.
+    """
+
+    def __init__(
+        self, files: list[_DocumentFile], check_deadline: Callable[[], None]
+    ) -> None:
+        super().__init__(files)
+        self._check_deadline = check_deadline
+
+    def __call__(
+        self,
+        *,
+        name: OsFunction,
+        args: tuple[Any, ...],
+        kwargs: dict[str, Any],
+        is_async: bool,
+        **future_kwargs: Any,
+    ) -> Any:
+        entry = None
+        if name in _READS_CONTENT and args:
+            entry = self._get_entry(path_from_arg(args[0]), strict=False)
+        if not isinstance(entry, _DocumentFile):
+            return super().__call__(
+                name=name, args=args, kwargs=kwargs, is_async=is_async, **future_kwargs
+            )
+        return self._answer(entry, name, args, kwargs, is_async, future_kwargs)
+
+    async def _answer(
+        self,
+        entry: _DocumentFile,
+        name: OsFunction,
+        args: tuple[Any, ...],
+        kwargs: dict[str, Any],
+        is_async: bool,
+        future_kwargs: dict[str, Any],
+    ) -> Any:
+        self._check_deadline()
+        if entry.load is not None:
+            await entry.load()
+        return super().__call__(
+            name=name, args=args, kwargs=kwargs, is_async=is_async, **future_kwargs
+        )
+
+
 class Sandbox:
     """Execute code in a sandboxed Python interpreter.
 
@@ -92,10 +172,10 @@ class Sandbox:
         result = await sandbox.execute("print(x[0]['content'])")  # x persists
         await sandbox.close()
 
-    All database access runs on the event loop that drives ``execute()``. Monty's
-    file callbacks are synchronous and run off that loop while ``feed_run`` is
-    awaited, so they bridge back to it via ``run_coroutine_threadsafe`` without
-    deadlocking. When a ``rag`` connection is supplied it is used for every read,
+    All database access runs on the event loop that drives ``execute()``, which
+    is also where Monty calls every host callback. A document read answers with a
+    coroutine that fetches the file before Monty's synchronous dispatch reads it
+    (``_DocumentFiles``). When a ``rag`` connection is supplied it is used for every read,
     so a run drives a single connection on a single loop. Otherwise a
     scope covering several databases opens a federated client once and holds it
     until ``close()``, and a single database is opened per read.
@@ -114,6 +194,7 @@ class Sandbox:
     _items_jsonl_cache: dict[str, str]
     _chunks_jsonl_cache: dict[str, str]
     _toc_json_cache: dict[str, str]
+    _staged_content: dict[str, str]
     _opened: "HaikuRAG | None"
     _pool: AsyncMonty | None
     _session: AsyncMontySession | None
@@ -184,6 +265,7 @@ class Sandbox:
         self._items_jsonl_cache = {}
         self._chunks_jsonl_cache = {}
         self._toc_json_cache = {}
+        self._staged_content = {}
         self._pool = None
         self._session = None
         self._vfs = None
@@ -280,27 +362,18 @@ class Sandbox:
                 held_by[doc.id] = owner.source
         return holders
 
-    def _run_on_loop(self, coro: Coroutine[Any, Any, Any]) -> Any:
-        """Run a coroutine on the execute() loop from a synchronous callback.
+    async def _query[T](self, coro: Coroutine[Any, Any, T]) -> T:
+        """Await one document query, refusing it once the deadline has passed.
 
-        Called off the loop while ``feed_run`` is awaited, so scheduling onto it
-        and blocking for the result is safe.
-
-        Blocking here suspends the worker, and Monty's feed limit counts only
-        time the worker spends computing, so it never counts a read in flight.
-        Enforce the deadline before starting another read, or code that reads in
-        a loop overruns it by however long the outstanding reads take. Raising from
-        inside the callback answers the worker's suspension, which keeps the
-        session usable — cancelling ``feed_run`` from outside does not, and wedges
-        the protocol.
+        Monty's feed limit counts only time the worker spends computing, and the
+        worker is suspended while a query runs, so each query checks the deadline
+        itself. The raised error answers the worker's suspension, which keeps the
+        session usable. Cancelling ``feed_run`` from outside wedges the protocol.
         """
-        assert self._loop is not None, (
-            "VFS reads happen during execute(); the loop must be captured first."
-        )
         if self._past_deadline():
             coro.close()
             raise self._time_limit()
-        return asyncio.run_coroutine_threadsafe(coro, self._loop).result()
+        return await coro
 
     def _past_deadline(self) -> bool:
         return (
@@ -334,15 +407,6 @@ class Sandbox:
         """
         if self._past_deadline():
             raise self._time_limit()
-
-    def _timed(
-        self, read: Callable[["PurePosixPath"], str]
-    ) -> Callable[["PurePosixPath"], str]:
-        def call(path: "PurePosixPath") -> str:
-            self._check_deadline()
-            return read(path)
-
-        return call
 
     async def _stop_after_deadline(self, pid: int) -> None:
         """Kill the worker once the deadline and its grace have passed."""
@@ -456,16 +520,13 @@ class Sandbox:
         """Build the virtual filesystem with document data.
 
         Mounts per-document directories with:
-        - metadata.json: CallbackFile (eager, small)
-        - content.txt: CallbackFile (lazy, can be large)
-        - items.jsonl: CallbackFile (lazy, bulk-cached)
-        - chunks.jsonl: CallbackFile (lazy, bulk-cached)
-        - toc.json: CallbackFile (lazy, bulk-cached)
+        - metadata.json: prebuilt (eager, small)
+        - content.txt: lazy, fetched again on every read (can be large)
+        - items.jsonl: lazy, bulk-cached
+        - chunks.jsonl: lazy, bulk-cached
+        - toc.json: lazy, bulk-cached
         """
-        files: list[CallbackFile] = []
-
-        def _deny_write(_path: "PurePosixPath", _content: str | bytes) -> None:
-            raise PermissionError(f"Document files are read-only: {_path}")
+        files: list[_DocumentFile] = []
 
         docs, self._owners = await self._documents()
 
@@ -473,7 +534,7 @@ class Sandbox:
 
         sandbox = self
 
-        def _get_items(did: str) -> list[DocumentItem]:
+        async def _get_items(did: str) -> list[DocumentItem]:
             """Fetch items for one doc, cached on the sandbox."""
             cached = sandbox._doc_items.get(did)
             if cached is not None:
@@ -483,11 +544,11 @@ class Sandbox:
                 async with sandbox._connection(sandbox._owners.get(did)) as rag:
                     return await rag.document_item_repository.get_all_items(did)
 
-            items = sandbox._run_on_loop(_fetch())
+            items = await sandbox._query(_fetch())
             sandbox._doc_items[did] = items
             return items
 
-        def _get_chunk_index(did: str) -> dict[str, list[str]]:
+        async def _get_chunk_index(did: str) -> dict[str, list[str]]:
             """Fetch the self_ref → chunk_ids index for one doc, cached."""
             cached = sandbox._doc_chunk_index.get(did)
             if cached is not None:
@@ -502,20 +563,28 @@ class Sandbox:
                     )
                     return index.get(did, {})
 
-            chunk_index = sandbox._run_on_loop(_fetch())
+            chunk_index = await sandbox._query(_fetch())
             sandbox._doc_chunk_index[did] = chunk_index
             return chunk_index
 
-        def _make_items_reader(
-            did: str,
-        ) -> Callable[["PurePosixPath"], str]:
-            def read_items(_path: "PurePosixPath") -> str:
-                cached = sandbox._items_jsonl_cache.get(did)
-                if cached is not None:
-                    return cached
-                items = _get_items(did)
-                chunk_index = _get_chunk_index(did)
-                jsonl = "\n".join(
+        def _make_content_loader(did: str) -> Callable[[], Awaitable[None]]:
+            async def load_content() -> None:
+                async def _fetch() -> str:
+                    async with sandbox._connection(sandbox._owners.get(did)) as rag:
+                        content = await rag.document_repository.get_content(did)
+                        return content or ""
+
+                sandbox._staged_content[did] = await sandbox._query(_fetch())
+
+            return load_content
+
+        def _make_items_loader(did: str) -> Callable[[], Awaitable[None]]:
+            async def load_items() -> None:
+                if did in sandbox._items_jsonl_cache:
+                    return
+                items = await _get_items(did)
+                chunk_index = await _get_chunk_index(did)
+                sandbox._items_jsonl_cache[did] = "\n".join(
                     json.dumps(
                         {
                             "self_ref": item.self_ref,
@@ -529,46 +598,36 @@ class Sandbox:
                     )
                     for item in items
                 )
-                sandbox._items_jsonl_cache[did] = jsonl
-                return jsonl
 
-            return read_items
+            return load_items
 
-        def _make_chunks_reader(
-            did: str,
-        ) -> Callable[["PurePosixPath"], str]:
-            def read_chunks(_path: "PurePosixPath") -> str:
-                cached = sandbox._chunks_jsonl_cache.get(did)
-                if cached is not None:
-                    return cached
+        def _make_chunks_loader(did: str) -> Callable[[], Awaitable[None]]:
+            async def load_chunks() -> None:
+                if did in sandbox._chunks_jsonl_cache:
+                    return
 
                 async def _fetch() -> list[Chunk]:
                     async with sandbox._connection(sandbox._owners.get(did)) as rag:
                         return await rag.chunk_repository.get_by_document_id(did)
 
-                chunks = sandbox._run_on_loop(_fetch())
-                jsonl = "\n".join(
+                chunks = await sandbox._query(_fetch())
+                sandbox._chunks_jsonl_cache[did] = "\n".join(
                     json.dumps(
                         {"chunk_id": chunk.id, "metadata": chunk.metadata},
                         ensure_ascii=False,
                     )
                     for chunk in chunks
                 )
-                sandbox._chunks_jsonl_cache[did] = jsonl
-                return jsonl
 
-            return read_chunks
+            return load_chunks
 
-        def _make_toc_reader(
-            did: str,
-        ) -> Callable[["PurePosixPath"], str]:
-            def read_toc(_path: "PurePosixPath") -> str:
-                cached = sandbox._toc_json_cache.get(did)
-                if cached is not None:
-                    return cached
-                items = _get_items(did)
-                chunk_index = _get_chunk_index(did)
-                toc = json.dumps(
+        def _make_toc_loader(did: str) -> Callable[[], Awaitable[None]]:
+            async def load_toc() -> None:
+                if did in sandbox._toc_json_cache:
+                    return
+                items = await _get_items(did)
+                chunk_index = await _get_chunk_index(did)
+                sandbox._toc_json_cache[did] = json.dumps(
                     {
                         "doc_id": did,
                         "title": doc_titles.get(did),
@@ -576,10 +635,8 @@ class Sandbox:
                     },
                     ensure_ascii=False,
                 )
-                sandbox._toc_json_cache[did] = toc
-                return toc
 
-            return read_toc
+            return load_toc
 
         for doc in docs:
             if not doc.id:  # pragma: no cover - stored rows always carry an id
@@ -601,45 +658,30 @@ class Sandbox:
             # MemoryFile has no write hook, so metadata.json goes through the
             # same read and deny pair as the rest. Its content is already built.
             files.append(
-                CallbackFile(
+                _DocumentFile(
                     f"{doc_dir}/metadata.json",
-                    read=self._timed(lambda _path, text=metadata: text),
-                    write=_deny_write,
+                    read=lambda _path, text=metadata: text,
                 )
             )
-
-            def _make_content_reader(
-                did: str,
-            ) -> Callable[["PurePosixPath"], str]:
-                def read_content(_path: "PurePosixPath") -> str:
-                    async def _fetch() -> str:
-                        async with sandbox._connection(sandbox._owners.get(did)) as rag:
-                            content = await rag.document_repository.get_content(did)
-                            return content or ""
-
-                    return sandbox._run_on_loop(_fetch())
-
-                return read_content
-
             files.append(
-                CallbackFile(
+                _DocumentFile(
                     f"{doc_dir}/content.txt",
-                    read=self._timed(_make_content_reader(doc_id)),
-                    write=_deny_write,
+                    read=lambda _path, did=doc_id: sandbox._staged_content.pop(did),
+                    load=_make_content_loader(doc_id),
                 )
             )
             files.append(
-                CallbackFile(
+                _DocumentFile(
                     f"{doc_dir}/items.jsonl",
-                    read=self._timed(_make_items_reader(doc_id)),
-                    write=_deny_write,
+                    read=lambda _path, did=doc_id: sandbox._items_jsonl_cache[did],
+                    load=_make_items_loader(doc_id),
                 )
             )
             files.append(
-                CallbackFile(
+                _DocumentFile(
                     f"{doc_dir}/chunks.jsonl",
-                    read=self._timed(_make_chunks_reader(doc_id)),
-                    write=_deny_write,
+                    read=lambda _path, did=doc_id: sandbox._chunks_jsonl_cache[did],
+                    load=_make_chunks_loader(doc_id),
                 )
             )
             # HAIKU_RAG_DISABLE_TOC is an evaluation-time toggle for measuring
@@ -647,14 +689,14 @@ class Sandbox:
             # Production callers should leave it unset.
             if not os.environ.get("HAIKU_RAG_DISABLE_TOC"):
                 files.append(
-                    CallbackFile(
+                    _DocumentFile(
                         f"{doc_dir}/toc.json",
-                        read=self._timed(_make_toc_reader(doc_id)),
-                        write=_deny_write,
+                        read=lambda _path, did=doc_id: sandbox._toc_json_cache[did],
+                        load=_make_toc_loader(doc_id),
                     )
                 )
 
-        return OSAccess(files)
+        return _DocumentFiles(files, self._check_deadline)
 
     def _session_limits(self) -> ResourceLimits:
         """Resource limits for the worker session.
@@ -698,7 +740,7 @@ class Sandbox:
 
         Variables persist across calls within the same Sandbox instance.
         """
-        # Monty's synchronous file callbacks bridge DB reads back to this loop.
+        # The deadline and its stopper read the time from this loop.
         self._loop = asyncio.get_running_loop()
         self._deadline = self._loop.time() + self._config.sandbox.code_timeout
         self._refused = self._stopped = False

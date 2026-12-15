@@ -423,13 +423,15 @@ class TestSandboxVFS:
             ("toc.json", "Path(path).write_text('nope')"),
             ("metadata.json", "Path(path).write_text('nope')"),
             ("content.txt", "with open(path, 'w') as f: f.write('nope')"),
+            ("content.txt", "with open(path, 'a') as f: f.write('nope')"),
+            ("items.jsonl", "Path(path).open('a').write('nope')"),
         ],
     )
     async def test_write_denied_for_every_document_file(
         self, temp_db_path, filename, write
     ):
         """Every file in the document VFS is read-only to `Path.write_text` and to
-        `open()` in write mode."""
+        `open()` in write and append modes."""
         config = AppConfig()
         async with HaikuRAG(temp_db_path, create=True) as client:
             doc = await _import_text(client, config, "test://readonly")
@@ -499,6 +501,93 @@ class TestSandboxVFS:
             assert "1" in result.stdout
             assert "Public Doc" in result.stdout
             assert "Private Doc" not in result.stdout
+
+    async def test_binary_reads_and_stat_return_the_stored_bytes(self, temp_db_path):
+        """`read_bytes`, `open(..., 'rb')` and `stat` see `content.txt` as its
+        UTF-8 bytes."""
+        config = AppConfig()
+        text = "Füchse und Hunde — 狐"
+        async with HaikuRAG(temp_db_path, create=True) as client:
+            doc = await _import_text(client, config, "test://binary", text=text)
+
+        sb = Sandbox(db_path=temp_db_path, config=config, context=AnalysisContext())
+        try:
+            result = await sb.execute(
+                "import os\n"
+                "from pathlib import Path\n"
+                f"path = '/documents/{doc.id}/content.txt'\n"
+                "print(Path(path).read_bytes().decode() == open(path, 'rb').read().decode())\n"
+                "print(Path(path).read_bytes().decode())\n"
+                "print(Path(path).stat().st_size, os.stat(path).st_size)"
+            )
+        finally:
+            await sb.close()
+
+        assert result.success, result.stderr
+        size = len(text.encode())
+        assert result.stdout.splitlines() == ["True", text, f"{size} {size}"]
+
+    async def test_directories_stat_as_directories(self, temp_db_path):
+        config = AppConfig()
+        async with HaikuRAG(temp_db_path, create=True) as client:
+            doc = await _import_text(client, config, "test://dir-stat")
+
+        sb = Sandbox(db_path=temp_db_path, config=config, context=AnalysisContext())
+        try:
+            result = await sb.execute(
+                "import stat\n"
+                "from pathlib import Path\n"
+                "print(stat.S_ISDIR(Path('/documents').stat().st_mode))\n"
+                f"print(stat.S_ISDIR(Path('/documents/{doc.id}').stat().st_mode))"
+            )
+        finally:
+            await sb.close()
+
+        assert result.success, result.stderr
+        assert result.stdout.splitlines() == ["True", "True"]
+
+    async def test_content_txt_is_fetched_again_on_every_read(self, temp_db_path):
+        """A read after the stored content changes sees the new content."""
+        config = AppConfig()
+        async with HaikuRAG(temp_db_path, create=True) as client:
+            doc = await _import_text(client, config, "test://refetch")
+
+        sb = Sandbox(db_path=temp_db_path, config=config, context=AnalysisContext())
+        read = f"print(open('/documents/{doc.id}/content.txt').read())"
+        try:
+            before = await sb.execute(read)
+            async with HaikuRAG(temp_db_path) as client:
+                stored = await client.document_repository.get_by_id(
+                    doc.id, include_blobs=True
+                )
+                assert stored is not None
+                stored.content = "Rewritten."
+                await client.document_repository.update(stored)
+            after = await sb.execute(read)
+        finally:
+            await sb.close()
+
+        assert before.stdout.strip() == "Foxes and dogs."
+        assert after.stdout.strip() == "Rewritten."
+
+    async def test_a_renamed_document_file_still_reads_its_document(self, temp_db_path):
+        config = AppConfig()
+        async with HaikuRAG(temp_db_path, create=True) as client:
+            doc = await _import_text(client, config, "test://rename")
+
+        sb = Sandbox(db_path=temp_db_path, config=config, context=AnalysisContext())
+        try:
+            result = await sb.execute(
+                "from pathlib import Path\n"
+                f"root = Path('/documents/{doc.id}')\n"
+                "(root / 'content.txt').rename(root / 'moved.txt')\n"
+                "print((root / 'moved.txt').read_text())"
+            )
+        finally:
+            await sb.close()
+
+        assert result.success, result.stderr
+        assert result.stdout.strip() == "Foxes and dogs."
 
 
 class TestSandboxHeldConnection:
@@ -660,9 +749,9 @@ class TestSandboxHeldConnection:
 
 
 class TestSandboxReadDeadline:
-    """The VFS bridge suspends the worker for the length of a read, and Monty's
-    feed limit does not count a read in flight. The sandbox enforces the
-    deadline itself, before each read."""
+    """A read suspends the worker for its length, and Monty's feed limit does not
+    count a read in flight. The sandbox enforces the deadline itself, before each
+    read and each query."""
 
     async def test_the_deadline_covers_reads_from_memory_and_in_code_calls(
         self, temp_db_path, monkeypatch
@@ -745,23 +834,61 @@ class TestSandboxReadDeadline:
         assert "The interpreter restarted" in result.stderr
         assert after.success and after.stdout.strip() == "fresh"
 
-    async def test_read_after_deadline_raises_without_scheduling(self, sandbox):
-        """A read attempted past the deadline fails instead of querying."""
-        scheduled = False
+    async def test_a_cold_read_refuses_its_second_query_past_the_deadline(
+        self, temp_db_path, monkeypatch
+    ):
+        """`items.jsonl` queries items, then the chunk index. A first query that
+        spends the time leaves the second refused."""
+        config = AppConfig()
+        async with HaikuRAG(temp_db_path, create=True) as client:
+            doc = await _import_text(client, config, "test://two-queries")
+            items_repository = type(client.document_item_repository)
+            chunk_repository = type(client.chunk_repository)
+
+        sb = Sandbox(db_path=temp_db_path, config=config, context=AnalysisContext())
+        fetched = indexed = False
+
+        async def items_spending_the_time(self, *args, **kwargs):
+            nonlocal fetched
+            fetched = True
+            assert sb._loop is not None
+            sb._deadline = sb._loop.time() - 1.0
+            return []
+
+        async def chunk_index(self, *args, **kwargs):
+            nonlocal indexed
+            indexed = True
+            return {}
+
+        monkeypatch.setattr(items_repository, "get_all_items", items_spending_the_time)
+        monkeypatch.setattr(
+            chunk_repository, "get_chunk_ids_by_self_ref_grouped", chunk_index
+        )
+        try:
+            result = await sb.execute(f"open('/documents/{doc.id}/items.jsonl').read()")
+        finally:
+            await sb.close()
+
+        assert not result.success
+        assert "time limit exceeded" in result.stderr
+        assert fetched is True
+        assert indexed is False
+
+    async def test_query_after_deadline_raises_without_running(self, sandbox):
+        """A query past the deadline raises and never runs."""
+        ran = False
 
         async def _never_runs():
-            nonlocal scheduled
-            scheduled = True
+            nonlocal ran
+            ran = True
 
         sandbox._loop = asyncio.get_running_loop()
         sandbox._deadline = sandbox._loop.time() - 1.0
 
-        coro = _never_runs()
         with pytest.raises(TimeoutError, match="time limit exceeded"):
-            sandbox._run_on_loop(coro)
+            await sandbox._query(_never_runs())
 
-        coro.close()
-        assert scheduled is False
+        assert ran is False
 
     async def test_each_call_gets_the_whole_time_limit(self, temp_db_path):
         """A call that spends most of `code_timeout` leaves the next call its own."""
@@ -913,11 +1040,11 @@ class TestSandboxTimeLimit:
         """The read deadline's TimeoutError fails the call and is answered by the
         host, so the session's variables survive it."""
 
-        def _past_deadline(self, coro):
+        async def _past_deadline(self, coro):
             coro.close()
             raise self._time_limit()
 
-        monkeypatch.setattr(Sandbox, "_run_on_loop", _past_deadline)
+        monkeypatch.setattr(Sandbox, "_query", _past_deadline)
         config = AppConfig()
         async with HaikuRAG(temp_db_path, create=True) as client:
             doc = await _import_text(client, config, "test://refused-keeps-session")
