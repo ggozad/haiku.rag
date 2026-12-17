@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.118.1] - 2026-12-17
+
 ### Fixed
 
 - `EvidenceCompactionCapability` re-attaches cited pictures only for a `RAGCapability` with `vision` on.
@@ -3495,7 +3497,8 @@ Existing documents without DoclingDocument data will work but won't have provena
 
 - Initial version tracking
 
-[Unreleased]: https://github.com/ggozad/haiku.rag/compare/0.118.0...HEAD
+[Unreleased]: https://github.com/ggozad/haiku.rag/compare/0.118.1...HEAD
+[0.118.1]: https://github.com/ggozad/haiku.rag/compare/0.118.0...0.118.1
 [0.118.0]: https://github.com/ggozad/haiku.rag/compare/0.117.0...0.118.0
 [0.117.0]: https://github.com/ggozad/haiku.rag/compare/0.116.0...0.117.0
 [0.116.0]: https://github.com/ggozad/haiku.rag/compare/0.115.0...0.116.0
