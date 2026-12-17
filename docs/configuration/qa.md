@@ -47,7 +47,7 @@ qa:
 
 ## Image limit
 
-A model server refuses a request holding more images than it allows. The pictures of every search stay in the conversation, and [evidence compaction](../capabilities/compaction.md) re-attaches the pictures cited in earlier questions, so a long question or a long conversation can exceed the server's limit.
+A model server refuses a request holding more images than it allows. The pictures of every search stay in the conversation, and [evidence compaction](../capabilities/compaction.md) re-attaches the pictures cited in earlier questions when `vision` is on, so a long question or a long conversation can exceed the server's limit.
 
 With `qa.max_images` set, the capability drops retrieved pictures from a request that holds more images than the limit:
 

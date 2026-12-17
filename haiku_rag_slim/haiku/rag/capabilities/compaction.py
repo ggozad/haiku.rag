@@ -402,7 +402,8 @@ class EvidenceCompactionCapability(AbstractCapability[Any]):
         self.built_for = key
 
     async def _rehydrate(self, ctx: RunContext[Any]) -> tuple[str | BinaryContent, ...]:
-        """Fetch the cited pictures through the capability that retrieved them.
+        """Fetch the cited pictures through the capability that retrieved them,
+        and none for a capability whose model does not take images.
 
         Bytes are never stored in state, and the owner already holds an open
         connection. A picture that cannot be fetched, for any reason, or that will
@@ -421,6 +422,8 @@ class EvidenceCompactionCapability(AbstractCapability[Any]):
             # same capabilities in this same call, so a missing owner is a broken
             # invariant rather than a picture to skip.
             owner = owners[retained.capability]
+            if not owner.vision:
+                continue
             try:
                 data = await owner.get_picture_bytes(
                     retained.document_id, retained.self_ref, retained.source
