@@ -244,9 +244,9 @@ def test_nothing_cited_leaves_only_receipts():
     assert returns_of(compacted) == [RECEIPT]
 
 
-def rag_and_compactor(temp_db_path):
+def rag_and_compactor(temp_db_path, vision=True):
     return (
-        create_rag(db_path=temp_db_path, config=AppConfig()),
+        create_rag(db_path=temp_db_path, config=AppConfig(), vision=vision),
         create_compaction(),
     )
 
@@ -403,22 +403,26 @@ async def _search_with_a_picture(
 
 
 @pytest.mark.parametrize(
-    ("fetch", "shown"),
+    ("fetch", "vision", "shown"),
     [
-        pytest.param({"return_value": REAL_PNG}, True, id="fetched"),
-        pytest.param({"return_value": None}, False, id="missing"),
-        pytest.param({"return_value": b"not-an-image"}, False, id="undecodable"),
-        pytest.param({"side_effect": OSError("the read failed")}, False, id="raises"),
+        pytest.param({"return_value": REAL_PNG}, True, True, id="fetched"),
+        pytest.param({"return_value": None}, True, False, id="missing"),
+        pytest.param({"return_value": b"not-an-image"}, True, False, id="undecodable"),
+        pytest.param(
+            {"side_effect": OSError("the read failed")}, True, False, id="raises"
+        ),
+        pytest.param({"return_value": REAL_PNG}, False, False, id="text-only"),
     ],
 )
 async def test_a_cited_picture_is_attached_with_its_label_only_when_it_can_be_shown(
-    temp_db_path, fetch, shown
+    temp_db_path, fetch, vision, shown
 ):
     """A cited picture returns with its label on the next question. A picture
-    that cannot be fetched or decoded costs the picture and its label, never the
-    answer: a label without its picture tells the model a figure is there when it
-    is not, and one vision placeholder is rendered per attachment."""
-    rag, compactor = rag_and_compactor(temp_db_path)
+    that cannot be fetched or decoded, or that the model cannot take, costs the
+    picture and its label, never the answer: a label without its picture tells
+    the model a figure is there when it is not, and one vision placeholder is
+    rendered per attachment."""
+    rag, compactor = rag_and_compactor(temp_db_path, vision=vision)
     responses = [
         [ToolCallPart("search", {"query": "supervisor"}, "call-1")],
         [ToolCallPart("cite", {"chunk_ids": ["chunk-1"]}, "call-2")],
@@ -433,7 +437,9 @@ async def test_a_cited_picture_is_attached_with_its_label_only_when_it_can_be_sh
 
     with (
         patch.object(RAGCapability, "_search", _search_with_a_picture),
-        patch.object(RAGCapability, "get_picture_bytes", AsyncMock(**fetch)),
+        patch.object(
+            RAGCapability, "get_picture_bytes", AsyncMock(**fetch)
+        ) as get_picture_bytes,
     ):
         first = await agent.run("what does the supervisor do?", deps=deps)
         second = await agent.run(
@@ -441,6 +447,7 @@ async def test_a_cited_picture_is_attached_with_its_label_only_when_it_can_be_sh
         )
 
     assert second.output == "second answer"
+    assert get_picture_bytes.await_count == (1 if vision else 0)
     if shown:
         assert [picture.data for picture in images_of(wire[-1])] == [REAL_PNG]
         assert texts_of(wire[-1]) == [picture_label("chunk-1", "#/pictures/0")]

@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- `EvidenceCompactionCapability` re-attaches cited pictures only for a `RAGCapability` with `vision` on.
+
 ## [0.118.0] - 2026-12-15
 
 ### Changed

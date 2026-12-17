@@ -37,7 +37,7 @@ print(result.output)
 | `rag` | `None` | An open `HaikuRAG` client to use. The capability never closes it |
 | `request_limit` | `30` | Model requests per agent run. `None` disables it |
 | `sources` | all configured | The databases the capability covers, the sandbox filesystem included |
-| `vision` | `qa.model.vision` | Whether picture results are attached to search returns as images. Set it for the model the agent runs |
+| `vision` | `qa.model.vision` | Whether picture results are attached to search returns, and cited pictures re-attached by [compaction](compaction.md), as images. Set it for the model the agent runs |
 
 ## Budgets
 
