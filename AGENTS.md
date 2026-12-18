@@ -131,7 +131,7 @@ docs/                       # Documentation (zensical, not mkdocs; nav lives in 
 docker/                     # Dockerfile (full), Dockerfile.slim (published)
 examples/                   # Working examples (docker/, custom agents)
 plugins/haiku-rag/          # Claude Code / Codex plugin (see MCP Server)
-scripts/                    # bump_version.py, build-docker-images.sh, run-integration-tests.sh
+scripts/                    # bump_version.py, run-integration-tests.sh
 app/                        # Web application: chat, ingestion, inspector, doctor (see below)
 ```
 

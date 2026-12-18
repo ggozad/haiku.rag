@@ -1,0 +1,34 @@
+name: Scan published Docker images
+on:
+  schedule:
+    - cron: "17 4 * * *"
+  workflow_dispatch:
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        image:
+          - haiku.rag-slim
+          - haiku.rag-app-backend
+          - haiku.rag-app-frontend
+    steps:
+      - name: Scan ${{ matrix.image }}
+        id: scan
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+        with:
+          image: ghcr.io/ggozad/${{ matrix.image }}:latest
+          only-fixed: true
+          severity-cutoff: critical
+
+      - name: Upload SARIF to code scanning
+        if: ${{ !cancelled() && steps.scan.outputs.sarif }}
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: ${{ steps.scan.outputs.sarif }}
+          category: ${{ matrix.image }}
