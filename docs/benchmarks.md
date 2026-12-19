@@ -24,6 +24,7 @@ Its headline score is the mean over questions of correctness × completeness: co
 
 | Capability model | Cases | QA accuracy | Mean completeness | Mean `erb_score` | Mean `cited_map` |
 |------------------|------:|-------------|-------------------|------------------|------------------|
+| `NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp` | 500 | 0.942 | 0.922 | 0.905 | 0.900 |
 | `Inkling-2-Mini` | 500 | 0.908 | 0.907 | 0.889 | 0.860 |
 | `Qwen4-35B-A3B-FP8` | 500 | 0.892 | 0.896 | 0.867 | 0.854 |
 | `Muse-Glimmer-30B-NVFP4-W4A4` | 500 | 0.828 | 0.827 | 0.791 | 0.699 |
@@ -35,9 +36,11 @@ Its headline score is the mean over questions of correctness × completeness: co
 
 *Inkling-2-Mini ran on v0.117.0 with the stack and judge of the Qwen4 row. vLLM nightly 0.34.1, 262,144-token context, fp8 KV cache, DSpark speculative decoding. `max_tokens` 32768, no temperature or reasoning setting, no aborts, median 22 s per case.*
 
+*NemoChonk-Nano-95B-A7B-Preview ran on v0.117.0 with the stack and judge of the Qwen4 row. oMLX 0.8.7 served the oQ4e quantization with multi-token prediction on an Apple M5 Ultra. The model card's sampling settings: temperature 1.0, `top_p` 1.0, `min_p` 0.005, `reasoning_effort: high`, and `max_tokens` 32768. No aborts, median 27 s per case.*
+
 #### Leaderboard
 
-The leaderboard scores answers with Onyx's scorer (`metrics_based_eval`) judged by GPT-5.4. Its headline is the same correctness × completeness as `erb_score`, with completeness from the same fact prompt, but correctness comes from Onyx's own prompt, citation markers are stripped before judging, and questions without an answer are skipped. To score a run, convert its per-case results file into Onyx's `answers.jsonl` and score it from a checkout of [their repository](https://github.com/onyx-dot-app/EnterpriseRAG-Bench). The rows above ran `configs/enterprise_rag.yaml`, and the Inkling-2-Mini, Muse-Glimmer and Gemma 4 rows change only its `qa.model` block:
+The leaderboard scores answers with Onyx's scorer (`metrics_based_eval`) judged by GPT-5.4. Its headline is the same correctness × completeness as `erb_score`, with completeness from the same fact prompt, but correctness comes from Onyx's own prompt, citation markers are stripped before judging, and questions without an answer are skipped. To score a run, convert its per-case results file into Onyx's `answers.jsonl` and score it from a checkout of [their repository](https://github.com/onyx-dot-app/EnterpriseRAG-Bench). The rows above ran `configs/enterprise_rag.yaml`, and the NemoChonk, Inkling-2-Mini, Muse-Glimmer and Gemma 4 rows change only its `qa.model` block:
 
 ```bash
 cd evaluations
