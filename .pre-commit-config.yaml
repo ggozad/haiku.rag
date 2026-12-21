@@ -32,5 +32,5 @@ repos:
         name: biome check
         entry: bash -c 'cd app/frontend && npm run check'
         language: system
-        files: ^app/frontend/
-        types_or: [javascript, jsx, ts, tsx, json]
+        files: ^(app/frontend/|haiku_rag_slim/haiku/rag/ingester/api/static/index\.html$|docs/stylesheets/extra\.css$)
+        types_or: [javascript, jsx, ts, tsx, json, html, css, svg]
