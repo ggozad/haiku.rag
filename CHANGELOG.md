@@ -6,6 +6,9 @@
 
 - `pydantic-ai-slim` requires `>=2.84.0,<2.85.0`.
 - Agent specs that quote a boolean for `RAGCapability` (`vision: "false"`) fail to load.
+- `typer` requires `<0.28.0`. CLI help shows value types as `<str>`, `<int>` and `<path>`, and a required argument as `{source}`.
+- Extras allow `obstore` 0.12 (`s3`) and `voyageai` 0.6 (`voyageai`).
+- The `cross-encoder` extra requires `sentence-transformers>=6.0.0,<7.0.0`. The cross-encoder reranker returns the model's own scores: a model whose default activation is not a sigmoid, such as `cross-encoder/ms-marco-MiniLM-L6-v2`, scores outside 0 to 1.
 
 ## [0.118.1] - 2026-12-17
 
