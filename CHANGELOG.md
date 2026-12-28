@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- biome checks and formats the ingester dashboard and the docs CSS.
+
 ## [0.118.2] - 2026-12-28
 
 ### Changed

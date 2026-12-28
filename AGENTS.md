@@ -599,7 +599,7 @@ Each entry is the trap and what to do. The evidence behind them is in the commit
 - **One watcher for every fs source.** `PollerManager` owns a `Watcher` (`pollers/watch.py`) holding the process's only `awatch`, over the outermost readable roots, and registers each `FSPoller`. It routes each change to every poller whose root contains the path, into the poller's bounded queue (`QUEUE_LIMIT`; a full queue is discarded for a sweep). A per-source `awatch` holds one inotify instance (128 per user by default) and one of anyio's 40 default thread tokens, for up to 5 s per wait. FastAPI resolves the API's sync `get_state` on that same limiter, so many watchers delay every request.
 - **Plugins** use `importlib.metadata` entry points: `haiku.rag.metadata_providers` and `haiku.rag.sources`. Only referenced ones load.
 - **Docker images.** Both Dockerfiles install `--extra ingester`, which does not pull `[docling]`. The full image gets docling from the `haiku.rag` package itself. The published slim image cannot run `converter: docling-local`: `DoclingLocalConverter` imports docling at construction and raises `ImportError` naming the extra, so `haiku-ingester` and `add-src` exit at startup. `[ingester]` pulls `[s3]`.
-- **Dashboard** (`ingester/api/static/index.html`) is outside the biome hook's scope. Run `biome lint <file>` by hand, and `node --check` on the extracted script.
+- **Dashboard** (`ingester/api/static/index.html`) and `docs/stylesheets/extra.css` are checked and formatted by `pnpm run check` / `pnpm run format` in `app/frontend`, which name them. A bare `biome check` there skips them.
 
 ### Capabilities and sandbox
 
