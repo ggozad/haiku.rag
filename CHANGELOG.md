@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.118.2] - 2026-12-28
+
 ### Changed
 
 - `pydantic-ai-slim` requires `>=2.84.0,<2.85.0`.
@@ -3506,7 +3508,8 @@ Existing documents without DoclingDocument data will work but won't have provena
 
 - Initial version tracking
 
-[Unreleased]: https://github.com/ggozad/haiku.rag/compare/0.118.1...HEAD
+[Unreleased]: https://github.com/ggozad/haiku.rag/compare/0.118.2...HEAD
+[0.118.2]: https://github.com/ggozad/haiku.rag/compare/0.118.1...0.118.2
 [0.118.1]: https://github.com/ggozad/haiku.rag/compare/0.118.0...0.118.1
 [0.118.0]: https://github.com/ggozad/haiku.rag/compare/0.117.0...0.118.0
 [0.117.0]: https://github.com/ggozad/haiku.rag/compare/0.116.0...0.117.0
