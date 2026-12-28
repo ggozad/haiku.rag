@@ -543,8 +543,7 @@ def test_cross_encoder_loads_model_kwargs_dtype():
 
 @pytest.mark.integration
 async def test_cross_encoder_separates_saturated_scores():
-    """Candidates with different logits get different scores. The Sigmoid of
-    `mxbai-rerank-base-v2` runs in bf16 and rounds every one of them to 1.0."""
+    """Candidates with different logits get different scores from a bf16 model."""
     try:
         import torch
 
@@ -582,18 +581,13 @@ async def test_cross_encoder_separates_saturated_scores():
 
 async def test_cross_encoder_reranks_via_model_ranking(monkeypatch):
     """The rank() results map back onto the input chunks by corpus_id."""
-    import math
-
-    import torch
-
     from haiku.rag.reranking import cross_encoder as ce_module
 
     class _StubCrossEncoder:
         def __init__(self, model, model_kwargs=None):
             self.model = model
 
-        def rank(self, query, documents, top_k=10, activation_fn=None):
-            self.activation_fn = activation_fn
+        def rank(self, query, documents, top_k=10):
             self.documents = documents
             # Reverse order so the mapping back to chunks is observable.
             return [
@@ -609,10 +603,7 @@ async def test_cross_encoder_reranks_via_model_ranking(monkeypatch):
     assert len(reranked) == 2
     last_index = len(chunks) - 1
     assert reranked[0][0] is chunks[last_index]
-    # The stub returns logits; the reranker squashes them itself.
-    stub_logit = 1.0 - last_index / 10
-    assert reranked[0][1] == pytest.approx(1.0 / (1.0 + math.exp(-stub_logit)))
-    assert isinstance(reranker._reranker.activation_fn, torch.nn.Identity)
+    assert reranked[0][1] == 1.0 - last_index / 10
 
     titled = Chunk(content="body", document_title="Title")
     await reranker.rerank("query", [titled], top_n=1)

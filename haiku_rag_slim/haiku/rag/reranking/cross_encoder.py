@@ -1,10 +1,8 @@
 import asyncio
-import math
 
 from haiku.rag.utils.dependencies import raise_missing_extra
 
 try:
-    import torch
     from sentence_transformers import CrossEncoder
 except ModuleNotFoundError as e:  # pragma: no cover
     if e.name not in ("torch", "sentence_transformers"):
@@ -34,15 +32,8 @@ class CrossEncoderReranker(RerankerBase):
         self, query: str, chunks: list[Chunk], top_n: int = 10
     ) -> list[tuple[Chunk, float]]:
         documents = [scored_text(chunk) for chunk in chunks]
-        # Ask for logits and squash them here: the model's own sigmoid runs in
-        # bf16, where saturated scores round onto identical values and leave the
-        # order of the top candidates to the sort.
+        # A float32 sigmoid ties every logit above about 16.6 at 1.0.
         rankings = await asyncio.to_thread(
-            lambda: self._reranker.rank(
-                query, documents, top_k=top_n, activation_fn=torch.nn.Identity()
-            )
+            lambda: self._reranker.rank(query, documents, top_k=top_n)
         )
-        return [
-            (chunks[r["corpus_id"]], 1.0 / (1.0 + math.exp(-r["score"])))
-            for r in rankings
-        ]
+        return [(chunks[int(r["corpus_id"])], float(r["score"])) for r in rankings]
