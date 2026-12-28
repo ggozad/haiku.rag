@@ -2,10 +2,6 @@
 
 ## [Unreleased]
 
-### Changed
-
-- biome checks and formats the ingester dashboard and the docs CSS.
-
 ## [0.118.2] - 2026-12-28
 
 ### Changed
@@ -16,6 +12,7 @@
 - Extras allow `obstore` 0.12 (`s3`) and `voyageai` 0.6 (`voyageai`).
 - The `cross-encoder` extra requires `sentence-transformers>=6.0.0,<7.0.0`. The cross-encoder reranker returns the model's own scores: a model whose default activation is not a sigmoid, such as `cross-encoder/ms-marco-MiniLM-L6-v2`, scores outside 0 to 1.
 - `pyarrow` allows up to 27.
+- biome checks and formats the ingester dashboard and the docs CSS.
 
 ## [0.118.1] - 2026-12-17
 
