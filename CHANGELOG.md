@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Changed
+
+- `pydantic-ai-slim` requires `>=2.84.0,<2.85.0`.
+- Agent specs that quote a boolean for `RAGCapability` (`vision: "false"`) fail to load.
+
 ## [0.118.1] - 2026-12-17
 
 ### Fixed
