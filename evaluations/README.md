@@ -197,3 +197,35 @@ With [`lancedb.databases`](https://ggozad.github.io/haiku.rag/configuration/mult
 ## Debugging runs in Logfire
 
 The `debug-evals` skill in `.claude/skills/` gives Claude Code ready-made Logfire queries over the `evals` service: recent runs, per-case pass rate and `cited_map`, failing and slowest cases, and the agent activity inside one case.
+
+## BrowseComp-Plus corpus
+
+Set `BCP_CORPUS_DIR` to the directory containing the seven train Parquet files
+from `Tevatron/browsecomp-plus-corpus` revision
+`b27b02bc3e45511b8b82a13e6f90ce761df726f6`. With a configured embedder,
+run from the repository root against a fresh database.
+
+```bash
+uv run python - <<'PY'
+import asyncio
+from pathlib import Path
+from evaluations.datasets.browsecomp_plus import spec
+from evaluations.population import populate_db
+from haiku.rag.config import get_config
+
+asyncio.run(populate_db(spec, get_config(), Path("browsecomp_plus.lancedb")))
+PY
+```
+
+This imports only the corpus. It uses document IDs for identity because URLs
+repeat. The importer sends HTML bodies directly to Docling's HTML parser after
+removing scripts, styles and frames and replacing images with alt text.
+It stores distinct web, relative and email anchor destinations in the
+`links` metadata field, including anchors found in mixed prose. Relative
+targets stay as supplied. The original source URL is in `url`.
+
+Most bodies are extracted text. The importer keeps title, author and
+date searchable. Before native Markdown conversion it separates numbered
+entries and escapes their markers to preserve the original numbers. It splits
+very long lines at spaces, except for lines starting with a pipe.
+The export cannot restore original page layout or missing media.
