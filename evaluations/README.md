@@ -213,9 +213,14 @@ from evaluations.datasets.browsecomp_plus import spec
 from evaluations.population import populate_db
 from haiku.rag.config import get_config
 
-asyncio.run(populate_db(spec, get_config(), Path("browsecomp_plus.lancedb")))
+config = get_config().model_copy(deep=True)
+config.processing.chunking_use_markdown_tables = True
+asyncio.run(populate_db(spec, config, Path("browsecomp_plus.lancedb")))
 PY
 ```
+
+Markdown table serialization keeps first-column headers and rows with empty
+value cells searchable. The triplet serializer can omit them.
 
 This imports only the corpus. It uses document IDs for identity because URLs
 repeat. The importer sends HTML bodies directly to Docling's HTML parser after
@@ -229,3 +234,11 @@ date searchable. Before native Markdown conversion it separates numbered
 entries and escapes their markers to preserve the original numbers. It splits
 very long lines at spaces, except for lines starting with a pipe.
 The export cannot restore original page layout or missing media.
+
+In extracted text, a line starting with an HTML tag can be part of a code
+example. The importer escapes markup on these lines and protects fenced code.
+It also preserves wiki row separators as text and folds surplus pipe-separated
+values into the final Markdown cell. This keeps the values searchable when
+the source omits pipe escapes, but cannot recover the intended column
+assignment. Heading candidates longer than 512 characters are treated as
+prose to reduce the risk of dropping whole paragraphs as oversized context.

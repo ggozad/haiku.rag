@@ -131,3 +131,111 @@ def test_mixed_text_links():
     )
     assert doc.metadata and doc.metadata["links"] == ["/news"]
     assert doc.content and "Intro" in doc.content
+
+
+@pytest.mark.parametrize(
+    "fragment",
+    ['<script src="', "<html> <head> <script>example</script>", "<!-- unfinished"],
+)
+async def test_literal_markup_does_not_hide_following_text(fragment):
+    doc = payload(row(f"Before\n\n{fragment}\n\n## After\n\nEvidence"))
+    assert doc.content
+    native = await convert(AppConfig(), doc.content, format=doc.format)
+    texts = [item.text for item in native.texts]
+    assert "Evidence" in texts
+    assert any(
+        item.text == "After" and item.label == "section_header" for item in native.texts
+    )
+
+
+async def test_ragged_table_preserves_trailing_fields():
+    doc = payload(
+        row(
+            "| Award | Source |\n| :--- | ---: |\n"
+            r"| A \| B | Gazette |year=2020 |issue=7 |"
+            "\n"
+            "| C | Journal |"
+        )
+    )
+    assert doc.content
+    native = await convert(AppConfig(), doc.content, format=doc.format)
+    (table,) = native.tables
+    assert [[cell.text for cell in line] for line in table.data.grid] == [
+        ["Award", "Source"],
+        ["A | B", "Gazette |year=2020 |issue=7"],
+        ["C", "Journal"],
+    ]
+
+
+def test_keep_other_markdown_literal():
+    text = (
+        "Text <em>here</em> and `<script>`\n\n<https://example.org>\n\n"
+        "<name@example.org>\n\n3 < 5\n\n"
+        "```html\n<script>\n| A | B |\n|---|---|\n| x | y | z |\n```\n\n"
+        "~~~\n<pre>\n~~~\n\n"
+        "| A | B |\n|---|\n| x | y | z |"
+    )
+    assert payload(row(text)).content == text
+
+
+def test_table_without_closing_pipe_and_empty_overflow():
+    text = "| A | B\n|---|---\n| x | y | z\n\n| A | B |\n|---|---|\n| x | y | |"
+    assert payload(row(text)).content == text.replace("y | z", r"y \| z")
+
+
+async def test_literal_multi_tag_example():
+    doc = payload(
+        row('Intro\n\n<html> <head> <script type="sample">value</script>\n\nEnd')
+    )
+    assert doc.content
+    native = await convert(AppConfig(), doc.content, format=doc.format)
+    assert '<script type="sample">' in " ".join(x.text for x in native.texts)
+
+
+async def test_extracted_row_separators_are_not_markdown_table_delimiters():
+    text = "Records\n\n! colspan=3 |\n|-\n! Round\n! Team\n|-\n| 1987 || Western || Victor\n|-\n| 1988 || Eastern || Marie"
+    doc = payload(row(text))
+    assert doc.content
+    native = await convert(AppConfig(), doc.content, format=doc.format)
+    assert not native.tables
+    for value in ("Western", "Victor", "Eastern", "Marie"):
+        assert value in native.export_to_markdown()
+
+
+@pytest.mark.parametrize("heading", ["# {body}", "{body}\n=", "{body}\n---"])
+async def test_extracted_prose_cannot_become_oversized_heading(heading):
+    from haiku.rag.chunkers import get_chunker
+
+    body = "Orchards and vineyards. " * 120
+    doc = payload(
+        row("Overview\n========\n\n" + heading.format(body=body) + "\n\nAfter")
+    )
+    assert doc.content
+    config = AppConfig()
+    native = await convert(config, doc.content, format=doc.format)
+    assert native.texts[0].text == "Overview"
+    assert native.texts[0].label in ("title", "section_header")
+    chunks = await get_chunker(config).chunk(native)
+    assert sum(c.content.count("Orchards") for c in chunks) == 120
+
+
+def test_wiki_rows_dont_turn_into_a_one_column_table():
+    text = '|style="small"|\n|-\n|Win\n|23\n|align=left| Player\n|-\n|Draw'
+    doc = payload(row(text))
+    assert doc.content and "\n|-\n" not in doc.content
+    valid = "| Name\n|-\n| Player"
+    assert payload(row(valid)).content == valid
+
+
+def test_inline_code_does_not_open_fence():
+    doc = payload(row('```example``` text\n\n<script src="\n\nAfter'))
+    assert doc.content and "&lt;script" in doc.content
+
+
+@pytest.mark.parametrize("start", ["# Heading", "10. Tenth", "- Item", "<script>"])
+async def test_long_line_split_does_not_create_markdown(start):
+    doc = payload(row("x" + "word " * 1638 + start + " followed by text"))
+    assert doc.content
+    native = await convert(AppConfig(), doc.content, format=doc.format)
+    assert native.texts[-1].label == "text"
+    assert native.texts[-1].text == start + " followed by text"

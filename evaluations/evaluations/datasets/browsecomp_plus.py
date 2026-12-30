@@ -61,10 +61,9 @@ def _header(text: str) -> tuple[dict[str, str], str]:
     return {}, r"\---" + text[3:]
 
 
-def _paragraphs(match: re.Match[str]) -> str:
+def _paragraphs(line: str) -> str:
     # Some extracted lines span millions of characters. Keep sandbox item
     # references local without cutting through words or splitting table rows.
-    line = match[0]
     if line.lstrip().startswith("|"):
         return line
     parts = []
@@ -78,7 +77,97 @@ def _paragraphs(match: re.Match[str]) -> str:
         parts.append(line[start:end])
         start = end + 1
     parts.append(line[start:])
+    # A new paragraph boundary must not turn prose into a heading or list.
+    for i in range(1, len(parts)):
+        parts[i] = re.sub(r"^( {0,3})(?=[#>*+<|`~-])", r"\1\\", parts[i])
     return "\n\n".join(parts)
+
+
+_TAG = re.compile(r" {0,3}<(?=[!?]|/?[A-Za-z][\w:-]*(?:\s|/?>|$))")
+_PIPE = re.compile(r"(?<!\\)\|")
+_FENCE = re.compile(r" {0,3}(`{3,}|~{3,})")
+
+
+def _wiki_separator(lines: list[str], index: int, previous_width: int) -> bool:
+    # A bare |- is also legal below a single-column Markdown header.
+    if previous_width != 1 or lines[index].strip() != "|-":
+        return True
+    for j in range(index + 1, len(lines)):
+        row = lines[j].rstrip()
+        if not row:
+            break
+        if row.startswith(("!", "|-")) or _PIPE.search(row.strip("|")):
+            return True
+    return False
+
+
+def _markdown(text: str) -> str:
+    """Keep literal web fragments and excess cell text in the extracted corpus."""
+    lines = text.split("\n")
+    fence = ""
+    width = 0
+    previous = 0
+    paragraph_chars = 0
+    for i, line in enumerate(lines):
+        marker = _FENCE.match(line)
+        if fence:
+            if (
+                marker
+                and marker[1].startswith(fence)
+                and not line[marker.end() :].strip()
+            ):
+                fence = ""
+            continue
+        if marker and (marker[1].startswith("~") or "`" not in line[marker.end() :]):
+            fence = marker[1]
+            width = previous = paragraph_chars = 0
+            continue
+
+        # An HTML block (even an unfinished script tag) can consume the rest
+        # of the document. Inline links and autolinks remain Markdown.
+        if _TAG.match(line):
+            line = line.replace("<", "&lt;")
+        # A wiki row separator can start a spurious one-column Markdown table.
+        if (
+            line.startswith("|-")
+            and re.fullmatch(r"\|-(?:\s[^|]*)?", line)
+            and _wiki_separator(lines, i, previous)
+        ):
+            line = "\\" + line
+        # The chunker may discard an entire paragraph when an underline
+        # turns it into heading context too large for the token budget.
+        if paragraph_chars > 512 and re.fullmatch(r" {0,3}(?:=+|-+)[ \t]*", line):
+            line = re.sub(r"[-=]", r"\\\g<0>", line, count=1)
+        if len(line) > 512 and re.match(r" {0,3}#{1,6}\s", line):
+            line = line.replace("#", r"\#", 1)
+        paragraph_chars = (
+            paragraph_chars + len(line) + 1
+            if line.strip() and not line.startswith("|")
+            else 0
+        )
+        if line.startswith("|"):
+            body = line[1:].rstrip()
+            closed = body.endswith("|") and not body.endswith(r"\|")
+            cells = _PIPE.split(body[:-1] if closed else body)
+            if width and any(cell.strip() for cell in cells[width:]):
+                # The parser truncates at the header width. Keep overflow in
+                # the final cell without guessing where the pipes came from.
+                cells[width - 1 :] = [r"\|".join(cells[width - 1 :])]
+                line = "|" + "|".join(cells) + ("|" if closed else "")
+            elif previous == len(cells) and all(
+                re.fullmatch(r":?-+:?", cell.strip()) for cell in cells
+            ):
+                width = previous
+            previous = len(cells)
+        else:
+            width = previous = 0
+        if len(line) > 8192:
+            line = _paragraphs(line)
+        # Ordered-list conversion renumbers rankings and drops standalone numbers.
+        if line and (line[0].isdigit() or line[0] == " " or "\n" in line):
+            line = re.sub(r"(?m)^( {0,3}\d{1,9})([.)])(?=\s|$)", r"\n\1\\\2", line)
+        lines[i] = line
+    return "\n".join(lines)
 
 
 def payload(row: Mapping[str, Any]) -> DocumentPayload:
@@ -113,12 +202,10 @@ def payload(row: Mapping[str, Any]) -> DocumentPayload:
             if re.search(r"<a\s[^>]*href\s*=", content, re.I)
             else None
         )
+        content = _markdown(content)
         if header:
             literal = re.sub(r"([\\`*_{}\[\]<>#&])", r"\\\1", header)
             content = literal + "\n\n" + content
-        content = re.sub(r"(?m)^.{8193,}", _paragraphs, content)
-        # Ordered-list conversion renumbers rankings and drops standalone numbers.
-        content = re.sub(r"(?m)^( {0,3}\d{1,9})([.)])(?=\s|$)", r"\n\1\\\2", content)
         # The client dispatches URI strings to source adapters before conversion.
         if content.lstrip().startswith("//"):
             content = content.replace("/", r"\/", 1)
