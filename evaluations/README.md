@@ -86,7 +86,73 @@ The capability runs on `qa.model` and the judge on `evaluations.judge`, both fro
 
 A case sends all its judge calls at once: the verdict, the refusal check and one call per answer fact. `evaluations.judge_max_concurrency` caps how many one run has in flight, and the reference configs set it to 4. It changes no verdict, so `config_hash` leaves it out and the metadata records it as `judge_max_concurrency`.
 
-`evaluations.system_one` puts a System One decision model in front of the judge. The [Benchmarks](https://ggozad.github.io/haiku.rag/benchmarks/#faster-judging-with-a-system-one-model) page describes it and its measurements.
+### Faster judging with a System One model
+
+`evaluations.system_one` puts a [System One](https://typesafe.ai/blog/introducing-system-one-models-and-jev) model in front of the judge. It is optional and off by default, and no published benchmark uses it. A System One model returns a probability instead of generated text.
+
+Each answer goes to the decision model first, with the question, the expected answer and the generated answer as its state and the rubric as its question. At a probability of 0.8 or more the answer passes, and below 0.2 it fails, with no call to the judge. The judge in `evaluations.judge` decides everything in between, every case the endpoint fails on, and gold-prefix conversation cases. Live conversation runs do not use the model, and say so when the block is set. The run asks the model the judge's question before the first case and stops if it does not answer.
+
+TypeSafe's hosted Jev is reached on its `/v1/systemone` API and reads the key from `TYPESAFE_API_KEY`:
+
+```yaml
+evaluations:
+  system_one:
+    model: jev-1.13.0
+```
+
+Set `model` explicitly: when it is unset, the TypeSafe SDK sends `jev-latest`.
+
+[Tev1 4B](https://huggingface.co/togethercomputer/Tev1-4B-experimental) is an open decision model from Together AI that runs on Ollama or vLLM. With `provider` set, the judge asks it on the OpenAI-compatible chat API in Tev1's own format, reads the probability from the answer letter's logprobs, and averages the two orders of the yes and no options. Each answer takes two requests, and no key is needed.
+
+On Ollama 0.35 or later, the measurements used digest `cef45ef93cf6`:
+
+```bash
+ollama pull tev1:4b
+```
+
+```yaml
+evaluations:
+  system_one:
+    provider: ollama
+    model: tev1:4b
+```
+
+On vLLM, the measurements used revision `0b7becf` with vLLM 0.29:
+
+```bash
+vllm serve togethercomputer/Tev1-4B-experimental \
+  --revision 0b7becf017daa0e5eb222f8ce7483c8c8259c52f \
+  --served-model-name tev1-4b --max-num-seqs 256
+```
+
+vLLM refuses to start when `--max-num-seqs` exceeds the cache blocks it can give the model's linear-attention layers. 256 fit at `--gpu-memory-utilization 0.22` on a 96 GB GPU, and the default of 1024 did not.
+
+```yaml
+evaluations:
+  system_one:
+    provider: vllm
+    base_url: http://localhost:8000
+    model: tev1-4b
+```
+
+Tev1 was trained on prompts of up to 2,048 tokens. Its Ollama model sets a context of 2,050 and rejects longer prompts, which the judge then decides: 8 of 3,043 ORB answers and 8 of 797 FRAMES answers. On vLLM the prompt limit is `--max-model-len`.
+
+Ollama's own `/v1/systemone` API also serves `tev1:4b`, but it renders its own prompt and rejects the judge's list criteria. Use `provider: ollama`.
+
+The table compares each gated judge with Qwen3.8 alone on `orb_multimodal_nemotron` and `frames` answers. Three independent labellers, one reviewer and two LLMs, decided the cases with differing verdicts without knowing which judge gave which verdict. Tev1 on vLLM served bf16 weights on a CUDA GPU, and on Ollama its Q8_0 build on Apple silicon. The two gave the same verdict on 3,033 of 3,035 ORB answers and 788 of 789 FRAMES answers.
+
+| Endpoint | Dataset | Cases | Decided alone | Pass rate (Qwen3.8 → gated) | Changed verdicts | Qwen3.8 right / gated right |
+|---|---|---|---|---|---|---|
+| Jev 1.13.0 | ORB | 3,043 | 90.0% | 96.39% → 96.09% | 9 | 6 / 3 |
+| Jev 1.13.0 | FRAMES | 797 | 94.9% | 90.97% → 90.97% | 2 | 0 / 2 |
+| Tev1 4B, vLLM | ORB | 3,043 | 92.7% | 96.39% → 96.39% | 6 | 2 / 4 |
+| Tev1 4B, vLLM | FRAMES | 797 | 96.7% | 90.97% → 90.59% | 5 | 2 / 3 |
+| Tev1 4B, Ollama | ORB | 3,043 | 92.9% | 96.39% → 96.39% | 8 | 3 / 4 (one not adjudicated) |
+| Tev1 4B, Ollama | FRAMES | 797 | 96.6% | 90.97% → 90.72% | 6 | 2 / 4 |
+
+All 9 of Jev's ORB changes are fails below 0.2 on answers Qwen3.8 passed (McNemar exact p = 0.004), so a Jev-gated ORB run reads lower than Qwen3.8 alone. Tev1's changes go both ways. The splits of who was right rest on 2 to 9 cases per row and are too small to rank the endpoints. Neither model is deterministic between runs: replaying 390 labelled cases moved up to 11 across a band edge for Jev, and vLLM's batching moves Tev1's probabilities by up to 0.03, so a gated run does not reproduce verdict for verdict.
+
+Result rows record `judge_decided_by` (`system_one`, `fallback`, `fallback_on_error` or `fallback_conversation`), `judge_probability` and `system_one_model`, and the run prints the count of each. A gated run and an ungated run of the same system differ by the judge as well, so they do not form a null pair, and `evaluations pair` warns when only one of its two files was gated or when they were gated by different models.
 
 ## Run identity and telemetry
 

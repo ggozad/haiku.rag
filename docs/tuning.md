@@ -18,7 +18,7 @@ Documents flow through: **chunking → embedding → hybrid search (vector + FTS
 
 ### Embedding model
 
-Larger embedding models produce better representations at the cost of slower indexing and more storage. The choice of embedding model has a larger impact on retrieval quality than most other settings. See [Providers](configuration/providers.md) for available options and [Benchmarks](benchmarks.md) for measured comparisons across models.
+Larger embedding models produce better representations at the cost of slower indexing and more storage. The choice of embedding model has a larger impact on retrieval quality than most other settings. See [Providers](configuration/providers.md) for available options, and [Measuring changes](#measuring-changes) to compare models on a dataset.
 
 ### Reranking
 
@@ -70,4 +70,4 @@ uv run evaluations run <dataset> --limit 50
 
 A run needs a Logfire token, or `--no-telemetry`.
 
-See [Benchmarks](benchmarks.md) for dataset details, methodology, and baseline results.
+See [Benchmarks](benchmarks.md) for dataset details, methodology and current results.
